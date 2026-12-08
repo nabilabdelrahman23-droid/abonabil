@@ -43,7 +43,8 @@ let S=null;try{S=JSON.parse(localStorage.getItem('sess')||'null')}catch(e){}
 const keep=s=>{S=s;try{s?localStorage.setItem('sess',JSON.stringify(s)):localStorage.removeItem('sess')}catch(e){}};
 async function tok(){if(!S)throw new Error('login');if(S.expires_at*1000<Date.now()+60000){try{keep(await raw('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:S.refresh_token}}))}catch(e){keep(null);location.reload()}}return S.access_token}
 async function A(p,o={}){o.token=await tok();return raw(p,o)}
-const ST={pending_delivery_fee:'بانتظار تحديد التوصيل',awaiting_customer:'بانتظار موافقة العميل',confirmed:'مؤكد',preparing:'قيد التجهيز',out_for_delivery:'في الطريق',delivered:'تم التسليم',rejected:'مرفوض',cancelled:'ملغي'};
+const ST={pending_delivery_fee:'حالة قديمة: بانتظار تحديد التوصيل',awaiting_customer:'حالة قديمة: بانتظار موافقة العميل',confirmed:'مؤكد',preparing:'قيد التجهيز',out_for_delivery:'في الطريق',delivered:'تم التسليم',rejected:'مرفوض',cancelled:'ملغي'};
+const ACTIVE_ST={confirmed:'مؤكد',preparing:'قيد التجهيز',out_for_delivery:'في الطريق',delivered:'تم التسليم',rejected:'مرفوض',cancelled:'ملغي'};
 const PAY={cash:'كاش عند الاستلام',instapay:'انستاباي'};
 function inp(o,k,l,type){const i=h('input',{type:type||'text',value:o[k]??''});i.oninput=()=>{o[k]=type==='number'?(i.value===''?null:+i.value):i.value};return h('label',{},l,i)}
 function sel(o,k,l,opts,num){const s=h('select',{},opts.map(([v,t])=>h('option',{value:v,selected:String(o[k])===String(v)?'':null},t)));s.onchange=()=>{o[k]=num?+s.value:s.value==='true'?true:s.value==='false'?false:s.value};return h('label',{},l,s)}
@@ -60,20 +61,20 @@ $('#app').replaceChildren(h('div',{class:'tabs'},T.map(([k,t])=>h('button',{clas
 const wa=p=>{p=(p||'').replace(/\D/g,'');return p.startsWith('0')?'20'+p.slice(1):p};
 function receipt(o){const L=['🌿 عطارة أبو نبيل','إيصال طلب رقم #'+o.order_no,'الاسم: '+o.customer_name,'الموبايل: '+o.phone,'العنوان: '+o.address,'','الأصناف:'];
 o.order_items.forEach(i=>L.push('• '+i.name+' × '+C(i.qty)+' '+i.unit+' × '+C(i.unit_price)+' = '+C(i.line_total)+' ج.م'));
-L.push('','إجمالي المنتجات: '+C(o.subtotal)+' ج.م','التوصيل: '+(o.delivery_fee==null?'هيتحدد':C(o.delivery_fee)+' ج.م'),'الإجمالي: '+C(o.total)+' ج.م','الدفع: '+PAY[o.payment_method],'الحالة: '+ST[o.status]);return L.join('\n')}
-async function ordersView(){const v=$('#v'),qi=h('input',{placeholder:'🔍 ابحث بالاسم أو الموبايل',value:oq}),si=h('select',{},[['','كل الحالات']].concat(Object.entries(ST)).map(([k,t])=>h('option',{value:k,selected:os===k?'':null},t))),L=h('div');
+L.push('','إجمالي المنتجات: '+C(o.subtotal)+' ج.م','الإجمالي: '+C(o.total)+' ج.م','رسوم التوصيل: يتم إبلاغ العميل بها هاتفيًا بعد التنسيق مع شركة الشحن','الدفع: '+PAY[o.payment_method],'الحالة: '+ST[o.status]);return L.join('\n')}
+async function ordersView(){const v=$('#v'),qi=h('input',{placeholder:'🔍 ابحث بالاسم أو الموبايل',value:oq}),si=h('select',{},[['','كل الحالات']].concat(Object.entries(ACTIVE_ST)).map(([k,t])=>h('option',{value:k,selected:os===k?'':null},t))),L=h('div');
 let t;qi.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{oq=qi.value;load()},350)};si.onchange=()=>{os=si.value;load()};
 v.replaceChildren(h('div',{class:'row'},h('label',{},'',qi),h('label',{},'',si)),L);
 async function load(){L.replaceChildren(h('p',{class:'mut'},'جاري التحميل...'));let p='/rest/v1/orders?select=*,order_items(*)&order=created_at.desc&limit=100';
 const s=oq.replace(/[(),*%]/g,'').trim();if(s)p+='&or=('+encodeURIComponent('customer_name.ilike.*'+s+'*,phone.ilike.*'+s+'*')+')';if(os)p+='&status=eq.'+os;
 const rows=await A(p);L.replaceChildren(...(rows.length?rows.map(orderCard):[h('p',{class:'mut'},'لا توجد طلبات')]))}
 await load()}
-function orderCard(o){const d={status:o.status,delivery_fee:o.delivery_fee};
+function orderCard(o){const d={status:o.status};
 return h('details',{class:'card'},h('summary',{},h('span',{},h('b',{},'#'+o.order_no+' — '+o.customer_name),h('div',{class:'mut'},new Date(o.created_at).toLocaleString('ar-EG'))),h('span',{},h('span',{class:'badge'},ST[o.status]),h('div',{},C(o.total)+' ج.م'))),
 h('div',{},h('p',{},'📞 '+o.phone),h('p',{},'📍 '+o.address),o.notes&&h('p',{},'📝 '+o.notes),h('p',{},'💳 '+PAY[o.payment_method]+' • المصدر: '+(o.source==='web'?'الموقع':'واتساب')),
 ...o.order_items.map(i=>h('div',{class:'line'},i.name+' × '+C(i.qty)+' '+i.unit+' = '+C(i.line_total)+' ج.م')),h('p',{},'إجمالي المنتجات: '+C(o.subtotal)+' ج.م'),
-inp(d,'delivery_fee','مصاريف التوصيل (ج.م)','number'),sel(d,'status','الحالة',Object.entries(ST)),
-h('div',{class:'row'},h('button',{class:'go',onclick:async()=>{try{await A('/rest/v1/orders?id=eq.'+o.id,{method:'PATCH',body:{status:d.status,delivery_fee:d.delivery_fee,updated_at:new Date().toISOString()}});toast('تم الحفظ');draw()}catch(e){toast('تعذر الحفظ: '+e.message)}}},'💾 حفظ'),
+h('p',{class:'mut'},'🚚 يتم إبلاغ العميل برسوم التوصيل هاتفيًا بعد التنسيق مع شركة الشحن.'),sel(d,'status','الحالة',Object.entries(ACTIVE_ST)),
+h('div',{class:'row'},h('button',{class:'go',onclick:async()=>{try{await A('/rest/v1/orders?id=eq.'+o.id,{method:'PATCH',body:{status:d.status,updated_at:new Date().toISOString()}});toast('تم الحفظ');draw()}catch(e){toast('تعذر الحفظ: '+e.message)}}},'💾 حفظ'),
 h('a',{class:'sec',target:'_blank',rel:'noopener',href:'https://wa.me/'+wa(o.phone)+'?text='+encodeURIComponent(receipt(o))},'📲 إرسال الإيصال على واتساب'))))}
 /* ---- products ---- */
 async function upImg(file){const bm=await createImageBitmap(file),k=Math.min(1,600/Math.max(bm.width,bm.height)),cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);
