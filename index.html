@@ -63,9 +63,13 @@ try{cart=JSON.parse(localStorage.getItem('cart')||'{}');info=JSON.parse(localSto
 const save=()=>{try{localStorage.setItem('cart',JSON.stringify(cart));localStorage.setItem('info',JSON.stringify(info))}catch(e){}};
 const prod=id=>prods.find(p=>p.id===id),ids=()=>Object.keys(cart).filter(prod);
 const total=()=>ids().reduce((s,id)=>s+prod(id).price*cart[id],0);
-function setQty(id,d){const p=prod(id);if(!p)return;const n=Math.max(0,+((cart[id]||0)+d*(+p.step||1)).toFixed(2));n?cart[id]=n:delete cart[id];save();drawList();drawBar();if($('.sheet.cart'))openCart()}
-function card(p){const n=cart[p.id]||0;return h('div',{class:'card'},p.image_url&&h('img',{class:'th',src:p.image_url,alt:'',loading:'lazy'}),h('div',{class:'info'},h('b',{},p.name),p.description&&h('small',{},p.description),h('span',{class:'pr'},C(p.price)+' ج.م / '+p.unit)),
-!p.available?h('span',{class:'out'},'غير متوفر'):n?h('div',{class:'qty'},h('button',{onclick:()=>setQty(p.id,-1)},'−'),h('span',{},C(n)),h('button',{onclick:()=>setQty(p.id,1)},'+')):h('button',{class:'add',onclick:()=>setQty(p.id,1)},'أضف'))}
+const stepOf=p=>+p.step||1,minOf=p=>(+p.min_qty>0?+p.min_qty:stepOf(p));
+const fq=(q,u)=>u==='كجم'&&q<1?C(Math.round(q*1000))+' جم':C(q)+' '+u;
+function setQty(id,d){const p=prod(id);if(!p)return;const cu=cart[id]||0,st=stepOf(p),mn=minOf(p);let n;
+if(d>0)n=cu<=0?mn:cu+st;else n=(cu-st<mn-1e-9)?0:cu-st;
+n=+n.toFixed(2);n>0?cart[id]=n:delete cart[id];save();drawList();drawBar();if($('.sheet.cart'))openCart()}
+function card(p){const n=cart[p.id]||0;return h('div',{class:'card'},p.image_url&&h('img',{class:'th',src:p.image_url,alt:'',loading:'lazy'}),h('div',{class:'info'},h('b',{},p.name),p.description&&h('small',{},p.description),+p.min_qty>0&&h('small',{},'أقل كمية للطلب: '+fq(+p.min_qty,p.unit)),h('span',{class:'pr'},C(p.price)+' ج.م / '+p.unit)),
+!p.available?h('span',{class:'out'},'غير متوفر'):n?h('div',{class:'qty'},h('button',{onclick:()=>setQty(p.id,-1)},'−'),h('span',{style:'min-width:70px'},fq(n,p.unit)),h('button',{onclick:()=>setQty(p.id,1)},'+')):h('button',{class:'add',onclick:()=>setQty(p.id,1)},'أضف'))}
 function drawList(){const L=$('#list'),t=q.trim();L.replaceChildren();cats.filter(c=>cur==='all'||c.id===cur).forEach(c=>{const ps=prods.filter(p=>p.category_id===c.id&&(!t||(p.name+' '+(p.description||'')).includes(t)));if(ps.length)L.append(h('h2',{},(c.icon+' '+c.name).trim()),...ps.map(card))});if(!L.children.length)L.append(h('p',{class:'empty'},'لا توجد منتجات'))}
 function drawChips(){$('#chips').replaceChildren(...[{id:'all',name:'الكل',icon:''}].concat(cats).map(x=>h('button',{class:'chip'+(cur===x.id?' on':''),onclick:()=>{cur=x.id;drawChips();drawList()}},((x.icon||'')+' '+x.name).trim())))}
 function drawBar(){const b=$('#cb'),n=ids().length;b.style.display=n?'block':'none';b.replaceChildren(h('button',{onclick:openCart},h('span',{},'🛒 عرض السلة ('+n+')'),h('span',{},C(total())+' ج.م')))}
@@ -73,7 +77,7 @@ function ov(c,cls){$('#ov').replaceChildren(h('div',{class:'ov',onclick:e=>{if(e
 function closeOv(){$('#ov').replaceChildren()}
 function openCart(){const l=ids();if(!l.length)return closeOv();
 const f=(k,lb,ta)=>h('label',{},lb,h(ta?'textarea':'input',{rows:ta?2:null,value:info[k]||'',oninput:e=>{info[k]=e.target.value;save()}}));
-ov([h('h3',{},'🛒 سلتك'),...l.map(id=>{const p=prod(id);return h('div',{class:'row'},h('div',{},h('b',{},p.name),h('div',{class:'pr'},C(p.price*cart[id])+' ج.م')),h('div',{class:'qty'},h('button',{onclick:()=>setQty(id,-1)},'−'),h('span',{},C(cart[id])+' '+p.unit),h('button',{onclick:()=>setQty(id,1)},'+')))}),
+ov([h('h3',{},'🛒 سلتك'),...l.map(id=>{const p=prod(id);return h('div',{class:'row'},h('div',{},h('b',{},p.name),h('div',{class:'pr'},C(p.price*cart[id])+' ج.م')),h('div',{class:'qty'},h('button',{onclick:()=>setQty(id,-1)},'−'),h('span',{style:'min-width:70px;text-align:center'},fq(cart[id],p.unit)),h('button',{onclick:()=>setQty(id,1)},'+')))}),
 h('div',{class:'row'},h('b',{},'إجمالي المنتجات'),h('b',{class:'pr'},C(total())+' ج.م')),
 h('div',{class:'note'},'🚚 خدمة التوصيل يتم تحديد تكلفتها وتفاصيلها هاتفيًا مع شركة الشحن بعد تأكيد الطلب.'),
 f('name','الاسم'),f('phone','رقم الموبايل'),f('addr','العنوان بالتفصيل',1),f('notes','ملاحظات (اختياري)',1),
@@ -81,7 +85,7 @@ h('b',{},'طريقة الدفع'),h('div',{class:'pay'},h('button',{class:pay===
 pay==='instapay'&&h('div',{class:'note'},'حوّل المبلغ على انستاباي: ',h('b',{},S.instapay||'(هيتبعتلك على واتساب)'),S.instaName?' ('+S.instaName+')':'',' وابعت صورة التحويل على الواتساب.'),
 h('button',{class:'go big',onclick:submit},busy?'جاري الإرسال...':'تأكيد وإرسال الطلب'),h('button',{class:'sec big',onclick:closeOv},'متابعة التسوق')],'cart')}
 function waMsg(no){const L=['🌿 عطارة أبو نبيل','طلب رقم #'+no,'الاسم: '+info.name,'الموبايل: '+info.phone,'العنوان: '+info.addr,'','الطلب:'];
-(waMsg.items||[]).forEach(i=>L.push('• '+i.name+' × '+C(i.qty)+' '+i.unit+' = '+C(i.line)+' ج.م'));
+(waMsg.items||[]).forEach(i=>L.push('• '+i.name+' × '+fq(i.qty,i.unit)+' = '+C(i.line)+' ج.م'));
 L.push('','إجمالي المنتجات: '+C(waMsg.sub)+' ج.م','التوصيل: '+DELIVERY,'الدفع: '+(pay==='cash'?'كاش عند الاستلام':'انستاباي (هبعت صورة التحويل)'));if(info.notes)L.push('ملاحظات: '+info.notes);return L.join('\n')}
 async function submit(){if(busy)return;
 if((info.name||'').trim().length<2||!/^[0-9+ ]{8,16}$/.test((info.phone||'').trim())||(info.addr||'').trim().length<5)return toast('اكتب الاسم ورقم موبايل صحيح والعنوان بالتفصيل');
@@ -91,7 +95,7 @@ try{const no=await api('/rest/v1/rpc/create_order_web',{method:'POST',body:{p_na
 const w=(S.whatsapp||'').replace(/\D/g,'');cart={};save();drawList();drawBar();busy=false;
 ov([h('h3',{},'✅ تم استلام طلبك'),h('div',{class:'note'},'رقم طلبك: ',h('b',{},'#'+no)),
 h('b',{},'ملخص الطلب'),
-...waMsg.items.map(i=>h('div',{class:'row'},h('span',{},i.name+' × '+C(i.qty)+' '+i.unit),h('b',{class:'pr'},C(i.line)+' ج.م'))),
+...waMsg.items.map(i=>h('div',{class:'row'},h('span',{},i.name+' × '+fq(i.qty,i.unit)),h('b',{class:'pr'},C(i.line)+' ج.م'))),
 h('div',{class:'row'},h('b',{},'إجمالي المنتجات'),h('b',{class:'pr'},C(waMsg.sub)+' ج.م')),
 h('p',{style:'color:var(--mut)'},'طريقة الدفع: '+(pay==='cash'?'كاش عند الاستلام':'انستاباي')+(pay==='instapay'?' — بيانات التحويل: '+(S.instapay||'هنبلغك بها على واتساب'):'')),
 h('div',{class:'note'},'🚚 '+DELIVERY),
@@ -99,9 +103,9 @@ w?h('a',{class:'go big',href:'https://wa.me/'+w+'?text='+encodeURIComponent(waMs
 w&&h('p',{style:'color:var(--mut);font-size:13px'},'اضغط الزر لفتح واتساب، وبعدها اضغط "إرسال" لتصلنا رسالة طلبك.'),
 h('button',{class:'sec big',onclick:closeOv},'إغلاق')])}
 catch(e){busy=false;openCart();toast('تعذر إرسال الطلب. تأكد من البيانات ومن توفر المنتجات وحاول تاني.')}}
-(async()=>{try{[cats,prods]=await Promise.all([api('/rest/v1/categories?select=*&active=eq.true&order=sort.asc'),api('/rest/v1/products?select=*&order=sort.asc,name.asc')]);
+(async()=>{try{[cats,prods]=await Promise.all([api('/rest/v1/categories?select=*&active=eq.true&order=sort.asc'),api('/rest/v1/products?select=*&price=gt.0&order=sort.asc,name.asc')]);
 try{(await api('/rest/v1/settings?select=*')).forEach(r=>S[r.key]=r.value)}catch(e){}
-Object.keys(cart).forEach(id=>{if(!prods.some(p=>p.id===id))delete cart[id]});
+Object.keys(cart).forEach(id=>{const p=prod(id);if(!p)delete cart[id];else if(cart[id]<minOf(p))cart[id]=minOf(p)});save();
 drawChips();drawList();drawBar()}catch(e){$('#list').replaceChildren(h('p',{class:'empty'},'تعذر تحميل المنتجات، حدّث الصفحة.'))}})();
 $('#q').oninput=e=>{q=e.target.value;drawList()};
 </script></body></html>
