@@ -127,9 +127,9 @@ async function openChangeRequest(){
   if(!order){
    const no=h('input',{id:'cr-no',type:'number',inputmode:'numeric',placeholder:'رقم الطلب'});
    const ph=h('input',{id:'cr-phone',type:'tel',inputmode:'tel',placeholder:'رقم الموبايل المسجل في الطلب'});
-   body.push(h('div',{class:'note'},'اكتب رقم الطلب ورقم الهاتف المسجل عليه. تقدر تطلب التعديل أو الإلغاء طالما الطلب لم يبدأ تجهيزه.')),
+   body.push(h('div',{class:'note'},'اكتب رقم الطلب ورقم الهاتف المسجل عليه. تقدر تطلب التعديل أو الإلغاء طالما الطلب لم يبدأ تجهيزه.'),
     h('label',{},'رقم الطلب',no),h('label',{},'رقم الهاتف',ph),
-    h('button',{class:'go big',onclick:async()=>{orderNo=no.value.trim();phone=ph.value.trim();if(!orderNo||!/^\d+$/.test(orderNo)||!validEgyptPhone(phone))return toast('راجع رقم الطلب ورقم الهاتف');try{const r=await api('/rest/v1/rpc/get_customer_order_for_change',{method:'POST',body:{p_order_no:Number(orderNo),p_phone:normalizePhone(phone)}});order=r;items=(r.items||[]).map(x=>({...x,qty:+x.qty}));root()}catch(e){toast(e.message||'تعذر العثور على الطلب')}}},'عرض الطلب');
+    h('button',{class:'go big',onclick:async()=>{orderNo=no.value.trim();phone=ph.value.trim();if(!orderNo||!/^\d+$/.test(orderNo)||!validEgyptPhone(phone))return toast('راجع رقم الطلب ورقم الهاتف');try{const r=await api('/rest/v1/rpc/get_customer_order_for_change',{method:'POST',body:{p_order_no:Number(orderNo),p_phone:normalizePhone(phone)}});order=r;items=(r.items||[]).map(x=>({...x,qty:+x.qty}));root()}catch(e){toast(e.message||'تعذر العثور على الطلب')}}},'عرض الطلب'));
   }else{
    body.push(h('div',{class:'note'},'طلب رقم #'+order.order_no+' — '+(order.customer_name||'')+' — الإجمالي الحالي '+C(order.total)+' ج.م'));
    body.push(h('div',{class:'pay'},h('button',{class:requestType==='edit'?'on':'',onclick:()=>{requestType='edit';root()}},'✏️ تعديل المنتجات'),h('button',{class:requestType==='cancel'?'on':'',onclick:()=>{requestType='cancel';root()}},'🗑️ طلب إلغاء')));
