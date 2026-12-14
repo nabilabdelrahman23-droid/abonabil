@@ -120,9 +120,13 @@ const prod=id=>prods.find(p=>p.id===id),ids=()=>Object.keys(cart).filter(prod);
 const total=()=>ids().reduce((s,id)=>s+prod(id).price*cart[id],0);
 const stepOf=p=>+p.step||1,minOf=p=>(+p.min_qty>0?+p.min_qty:stepOf(p));
 const fq=(q,u)=>u==='كجم'&&q<1?C(Math.round(q*1000))+' جم':C(q)+' '+u;
-function setQty(id,d){const p=prod(id);if(!p)return;const anchor=document.querySelectorAll('#list [data-product-id]');const current=Array.from(anchor).find(x=>x.dataset.productId===id);const anchorTop=current?.getBoundingClientRect().top;const cu=cart[id]||0,st=stepOf(p),mn=minOf(p);let n;
+function setQty(id,d){const p=prod(id);if(!p)return;const cu=cart[id]||0,st=stepOf(p),mn=minOf(p);let n;
 if(d>0)n=cu<=0?mn:cu+st;else n=(cu-st<mn-1e-9)?0:cu-st;
-n=+n.toFixed(2);n>0?cart[id]=n:delete cart[id];save();drawList();drawBar();requestAnimationFrame(()=>{const next=Array.from(document.querySelectorAll('#list [data-product-id]')).find(x=>x.dataset.productId===id);if(next&&anchorTop!=null){const delta=next.getBoundingClientRect().top-anchorTop;if(Math.abs(delta)>1)window.scrollBy(0,delta)}});if($('.sheet.cart'))openCart()}
+n=+n.toFixed(2);n>0?cart[id]=n:delete cart[id];save();
+// حدّث أزرار وكمية المنتج فقط، من غير إعادة بناء القائمة أو تحميل الصور من جديد.
+const current=Array.from(document.querySelectorAll('#list [data-product-id]')).find(x=>x.dataset.productId===id);
+if(current&&p.available){const qty=cart[id]||0;const control=qty?h('div',{class:'qty'},h('button',{onclick:()=>setQty(id,-1)},'−'),h('span',{style:'min-width:70px'},fq(qty,p.unit)),h('button',{onclick:()=>setQty(id,1)},'+')):h('button',{class:'add',onclick:()=>setQty(id,1)},'أضف');current.lastElementChild?.replaceWith(control)}
+drawBar();if($('.sheet.cart'))openCart()}
 function card(p){const n=cart[p.id]||0;return h('div',{class:'card','data-product-id':p.id},p.image_url&&h('img',{class:'th',src:p.image_url,alt:'',loading:'lazy'}),h('div',{class:'info'},h('b',{},p.name),p.description&&h('small',{},p.description),+p.min_qty>0&&h('small',{},'أقل كمية للطلب: '+fq(+p.min_qty,p.unit)),h('span',{class:'pr'},C(p.price)+' ج.م / '+p.unit)),
 !p.available?h('span',{class:'out'},'غير متوفر'):n?h('div',{class:'qty'},h('button',{onclick:()=>setQty(p.id,-1)},'−'),h('span',{style:'min-width:70px'},fq(n,p.unit)),h('button',{onclick:()=>setQty(p.id,1)},'+')):h('button',{class:'add',onclick:()=>setQty(p.id,1)},'أضف'))}
 function norm(s){return String(s||'').toLocaleLowerCase('ar').replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').trim()}
