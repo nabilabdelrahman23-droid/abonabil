@@ -208,25 +208,43 @@ async function editRequestedOrder(r){
  try{
   const got=await A('/rest/v1/orders?select=*,order_items(*)&id=eq.'+encodeURIComponent(r.order_id)+'&limit=1');
   if(!got.length)throw new Error('الطلب الأصلي غير موجود');
-  const o=got[0],products=await A('/rest/v1/products?select=id,name,price,unit,min_qty,step,available&available=eq.true&order=name.asc&limit=1000');
-  const items=o.order_items.map(i=>({order_item_id:i.id,product_id:i.product_id,qty:+i.qty,name:i.name,unit:i.unit,unit_price:+i.unit_price,existing:true}));
+  const o=got[0],products=await A('/rest/v1/products?select=id,name,price,unit,min_qty,step,available,category_id&order=name.asc&limit=1500');
+  const byId=new Map(products.map(p=>[p.id,p]));
+  const stepOf=p=>Math.max(.001,+p?.step||1);
+  const minOf=p=>Math.max(stepOf(p),+p?.min_qty||0);
+  const items=o.order_items.map(i=>{const p=byId.get(i.product_id);return {order_item_id:i.id,product_id:i.product_id,qty:+i.qty,name:i.name,unit:i.unit,unit_price:+i.unit_price,existing:true,originalQty:+i.qty,step:stepOf(p),min:Math.min(+i.qty,minOf(p)||+i.qty)}});
   const fields={customer_name:o.customer_name,phone:o.phone,address:o.address,notes:o.notes||'',payment:o.payment_method};
-  const list=h('div'),addSel=h('select',{},[h('option',{value:''},'اختار منتجًا لإضافته'),...products.map(p=>h('option',{value:p.id},p.name+' — '+C(p.price)+' ج.م'))]);
-  function renderItems(){list.replaceChildren(...items.map((it,idx)=>{const q=h('input',{type:'number',min:'0.001',step:'any',value:it.qty});q.oninput=()=>it.qty=+q.value;return h('div',{class:'card'},h('div',{class:'row'},h('div',{style:'flex:1'},h('b',{},it.name),h('div',{class:'mut'},it.existing?'صنف موجود في الطلب':'صنف مضاف جديد')),h('button',{class:'sec sm danger',onclick:()=>{items.splice(idx,1);renderItems()}},'حذف')),h('label',{},'الكمية ('+(it.unit||'وحدة')+')',q),h('div',{class:'mut'},'سعر الوحدة: '+C(it.unit_price||0)+' ج.م'))}))}
-  const add=h('button',{class:'sec',onclick:()=>{const p=products.find(x=>x.id===addSel.value);if(!p)return toast('اختار منتجًا أولًا');if(items.some(x=>x.product_id===p.id))return toast('المنتج موجود بالفعل في الطلب');const q=+(p.min_qty>0?p.min_qty:p.step||1);items.push({product_id:p.id,qty:q,name:p.name,unit:p.unit,unit_price:+p.price,existing:false});addSel.value='';renderItems()}},'+ إضافة المنتج المحدد');
-  v.replaceChildren(h('button',{class:'sec sm',onclick:back},'→ رجوع لطلبات العملاء'),h('h3',{},'تعديل الطلب #'+o.order_no),h('p',{class:'help'},'احذف الصنف لإزالته من الطلب، أو غيّر كميته. لإضافة صنف اختاره من القائمة ثم اضغط إضافة. رقم الهاتف ثابت للتحقق من طلب العميل.'),
+  const list=h('div'),search=h('input',{type:'search',placeholder:'ابحث باسم المنتج...'});
+  const catSel=h('select',{},[h('option',{value:'all'},'كل الأقسام'),...cats.map(c=>h('option',{value:c.id},c.name))]);
+  const results=h('div',{class:'card',style:'max-height:270px;overflow:auto;padding:8px'}),count=h('div',{class:'mut help'});
+  function renderItems(){list.replaceChildren(...items.map((it,idx)=>{
+    const minus=h('button',{class:'sec sm',disabled:it.qty-it.step<it.min-1e-8,onclick:()=>{it.qty=+(it.qty-it.step).toFixed(4);renderItems()}},'−');
+    const plus=h('button',{class:'sec sm',onclick:()=>{it.qty=+(it.qty+it.step).toFixed(4);renderItems()}},'+');
+    return h('div',{class:'card'},h('div',{class:'row'},h('div',{style:'flex:1;min-width:0'},h('b',{},it.name),h('div',{class:'mut'},(it.existing?'صنف موجود في الطلب':'صنف مضاف جديد')+' • '+it.unit+' • أقل كمية '+C(it.min)+' • الزيادة '+C(it.step)),h('button',{class:'sec sm danger',onclick:()=>{items.splice(idx,1);renderItems()}},'حذف'))),h('div',{class:'row',style:'justify-content:space-between;margin-top:8px'},h('span',{class:'mut'},'الكمية: '+C(it.qty)),h('div',{class:'row'},minus,plus)),h('div',{class:'mut'},'سعر الوحدة: '+C(it.unit_price||0)+' ج.م'))
+  }))}
+  function renderProducts(){const q=search.value.trim().toLocaleLowerCase(),cat=catSel.value;
+    const found=products.filter(p=>p.available!==false&&(!q||String(p.name).toLocaleLowerCase().includes(q))&&(cat==='all'||String(p.category_id)===cat));
+    count.textContent=found.length+' منتج';
+    results.replaceChildren(...(found.length?found.map(p=>h('button',{class:'sec',style:'display:flex;width:100%;justify-content:space-between;align-items:center;white-space:normal;text-align:right;margin:4px 0;gap:8px',onclick:()=>{
+      if(items.some(x=>x.product_id===p.id))return toast('المنتج موجود بالفعل في الطلب');
+      const step=stepOf(p),min=minOf(p),q=Math.ceil((min-1e-9)/step)*step;
+      items.push({product_id:p.id,qty:+q.toFixed(4),name:p.name,unit:p.unit,unit_price:+p.price,existing:false,step,min});renderItems();toast('تمت إضافة '+p.name+' بكمية '+C(q)+' '+(p.unit||''));
+    }},h('span',{},p.name),h('span',{class:'mut'},C(p.price)+' ج.م'))):[h('div',{class:'mut',style:'padding:12px;text-align:center'},'لا توجد منتجات مطابقة') ]));
+  }
+  search.oninput=renderProducts;catSel.onchange=renderProducts;
+  v.replaceChildren(h('button',{class:'sec sm',onclick:back},'→ رجوع'),h('h3',{},'تعديل الطلب #'+o.order_no),h('p',{class:'help'},'استخدم البحث أو اختر القسم لإضافة المنتجات. الكميات تتحرك تلقائيًا حسب الحد الأدنى وخطوة الزيادة المسجلين لكل صنف.'),
    h('div',{class:'card'},inp(fields,'customer_name','اسم العميل'),h('label',{},'رقم الهاتف (ثابت)',h('input',{value:fields.phone,disabled:true})),inp(fields,'address','العنوان'),inp(fields,'notes','ملاحظات'),sel(fields,'payment','طريقة الدفع',[['cash','كاش'],['instapay','انستاباي']])),
-   h('h4',{},'أصناف الطلب'),list,h('div',{class:'row'},h('div',{style:'flex:1;min-width:180px'},addSel),add),
+   h('h4',{},'أصناف الطلب'),list,h('h4',{},'إضافة منتجات'),search,h('label',{},'القسم',catSel),count,results,
    h('button',{class:'go',style:'width:100%;margin-top:12px',onclick:async()=>{
     if(!fields.customer_name.trim()||!fields.address.trim())return toast('راجع اسم العميل والعنوان');
     if(!items.length)return toast('لازم الطلب يحتوي على منتج واحد على الأقل');
-    if(items.some(x=>!(x.qty>0)))return toast('راجع الكميات');
+    if(items.some(x=>!(x.qty>=x.min-1e-8)||Math.abs(((x.existing?x.qty-x.originalQty:x.qty)/x.step)-Math.round((x.existing?x.qty-x.originalQty:x.qty)/x.step))>1e-6))return toast('راجع الكميات: لازم توافق الحد الأدنى وخطوة الزيادة لكل صنف');
     const payload=items.map(x=>x.existing?{order_item_id:x.order_item_id,qty:x.qty}:{product_id:x.product_id,qty:x.qty});
     if(!confirm(r.id?'حفظ التعديلات واعتماد طلب العميل؟':'حفظ التعديلات على الطلب؟'))return;
     try{const res=await A('/rest/v1/rpc/admin_edit_order',{method:'POST',body:{p_order_no:o.order_no,p_customer_name:fields.customer_name,p_phone:fields.phone,p_address:fields.address,p_notes:fields.notes,p_payment:fields.payment,p_items:payload,p_request_id:r.id}});toast((r.id?'تم تعديل الطلب واعتماد طلب العميل. الإجمالي: ':'تم تعديل الطلب بنجاح. الإجمالي: ')+C(res?.total??o.total)+' ج.م');back()}
     catch(e){toast('تعذر حفظ التعديلات: '+e.message)}
    }},r.id?'💾 حفظ التعديلات واعتماد الطلب':'💾 حفظ تعديلات الطلب'));
-  renderItems();
+  renderItems();renderProducts();
  }catch(e){v.replaceChildren(h('button',{class:'sec sm',onclick:back},'→ رجوع'),h('div',{class:'card'},'تعذر فتح الطلب: '+e.message))}
 }
 /* ---- products ---- */
