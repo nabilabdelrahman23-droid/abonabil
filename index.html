@@ -56,6 +56,7 @@ h2{grid-column:1/-1;color:var(--g);border-bottom:2px solid var(--gold-soft);padd
 label{display:block;margin:10px 0;font-size:13px;font-weight:700;color:var(--mut)}
 label input,label textarea{display:block;width:100%;margin-top:4px;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--ink);font:inherit;outline:none}
 label input:focus,label textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,164,76,.13)}
+.field-hint{display:block;margin-top:5px;color:var(--mut);font-size:11px;font-weight:400;line-height:1.6}
 .pay{display:flex;gap:8px;margin:10px 0}
 .pay button{flex:1;padding:10px 7px;border-radius:11px;border:1px solid var(--g);background:var(--card);color:var(--g);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .pay button.on{background:var(--g);color:#fff}
@@ -101,7 +102,7 @@ try{
  if(pendingWebOrder&&pendingWebOrder.payload){
   const pp=pendingWebOrder.payload;
   cart={};(pp.p_items||[]).forEach(i=>{cart[i.product_id]=i.qty});
-  info={name:pp.p_name,phone:pp.p_phone,addr:pp.p_address,notes:pp.p_notes||''};
+  info={name:pp.p_name,phone:pp.p_phone,backupPhone:pendingWebOrder.backupPhone||'',addr:pp.p_address,notes:pendingWebOrder.customerNotes??(pp.p_notes||'')};
   pay=pp.p_payment||'cash';
  }
 }catch(e){pendingWebOrder=null}
@@ -117,13 +118,16 @@ n=+n.toFixed(2);n>0?cart[id]=n:delete cart[id];save();drawList();drawBar();if($(
 function card(p){const n=cart[p.id]||0;return h('div',{class:'card'},p.image_url&&h('img',{class:'th',src:p.image_url,alt:'',loading:'lazy'}),h('div',{class:'info'},h('b',{},p.name),p.description&&h('small',{},p.description),+p.min_qty>0&&h('small',{},'أقل كمية للطلب: '+fq(+p.min_qty,p.unit)),h('span',{class:'pr'},C(p.price)+' ج.م / '+p.unit)),
 !p.available?h('span',{class:'out'},'غير متوفر'):n?h('div',{class:'qty'},h('button',{onclick:()=>setQty(p.id,-1)},'−'),h('span',{style:'min-width:70px'},fq(n,p.unit)),h('button',{onclick:()=>setQty(p.id,1)},'+')):h('button',{class:'add',onclick:()=>setQty(p.id,1)},'أضف'))}
 function norm(s){return String(s||'').toLocaleLowerCase('ar').replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').trim()}
+function normalizePhone(value){let s=String(value||'').trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\s().-]/g,'');if(s.startsWith('+20'))s='0'+s.slice(3);else if(s.startsWith('0020'))s='0'+s.slice(4);return s}
+function validEgyptPhone(value){const n=normalizePhone(value);return /^01[0125]\d{8}$/.test(n)||/^0(?:2\d{7,8}|[3-9]\d{8,9})$/.test(n)}
+function showFieldError(message,id){toast(message);const el=document.getElementById(id);if(el){el.focus();el.scrollIntoView({behavior:'smooth',block:'center'})}}
 function drawList(){const L=$('#list'),t=norm(q);L.replaceChildren();cats.filter(c=>cur==='all'||c.id===cur).forEach(c=>{const ps=prods.filter(p=>p.category_id===c.id&&(!t||norm(p.name+' '+(p.description||'')).includes(t)));if(ps.length)L.append(h('h2',{},(c.icon+' '+c.name).trim()),...ps.map(card))});if(!L.children.length)L.append(h('p',{class:'empty'},t?'مفيش منتج مطابق للبحث. جرّب كلمة تانية.':'لا توجد منتجات'))}
 function drawChips(){$('#chips').replaceChildren(...[{id:'all',name:'الكل',icon:''}].concat(cats).map(x=>h('button',{class:'chip'+(cur===x.id?' on':''),onclick:()=>{cur=x.id;drawChips();drawList()}},((x.icon||'')+' '+x.name).trim())))}
 function drawBar(){const b=$('#cb'),n=ids().length;b.style.display=n?'block':'none';b.replaceChildren(h('button',{onclick:openCart},h('span',{},'🛒 عرض السلة ('+n+')'),h('span',{},C(total())+' ج.م')))}
 function ov(c,cls){$('#ov').replaceChildren(h('div',{class:'ov',onclick:e=>{if(e.target.className==='ov')closeOv()}},h('div',{class:'sheet '+(cls||'')},c)))}
 function closeOv(){$('#ov').replaceChildren()}
 function openCart(){const l=ids();if(!l.length)return closeOv();
-const f=(k,lb,ta)=>h('label',{},lb,h(ta?'textarea':'input',{rows:ta?2:null,value:info[k]||'',oninput:e=>{info[k]=e.target.value;save()}}));
+const f=(k,lb,ta,opts={})=>h('label',{},lb,h(ta?'textarea':'input',{id:'order-'+k,type:opts.type||'text',inputmode:opts.inputmode||null,autocomplete:opts.autocomplete||null,placeholder:opts.placeholder||'',rows:ta?2:null,value:info[k]||'',readonly:pendingWebOrder?'readonly':null,oninput:e=>{info[k]=e.target.value;save()}}),opts.hint&&h('small',{class:'field-hint'},opts.hint));
 const progress=h('div',{style:'display:flex;gap:7px;margin:0 0 14px'},
  h('div',{style:'flex:1;height:5px;border-radius:8px;background:var(--g)'}),
  h('div',{style:'flex:1;height:5px;border-radius:8px;background:'+(cartStep===1?'var(--g)':'var(--line)')}));
@@ -133,14 +137,14 @@ const stepTitle=h('div',{style:'display:flex;justify-content:space-between;align
 const summary=h('div',{class:'row'},h('b',{},'عدد المنتجات: '+l.length+' أصناف'),h('b',{class:'pr'},C(total())+' ج.م'));
 let content;
 if(cartStep===0){
- content=[...l.map(id=>{const p=prod(id);return h('div',{class:'row'},h('div',{},h('b',{},p.name),h('div',{class:'pr'},C(p.price*cart[id])+' ج.م')),h('div',{class:'qty'},h('button',{onclick:()=>setQty(id,-1)},'−'),h('span',{style:'min-width:70px;text-align:center'},fq(cart[id],p.unit)),h('button',{onclick:()=>setQty(id,1)},'+')))}),
+ content=[pendingWebOrder&&h('div',{class:'note'},'⚠️ يوجد طلب سابق لم نتأكد من نتيجة إرساله بسبب انقطاع الاتصال. حفاظًا على منع تكرار الطلب، بياناته ثابتة ولن يمكن تعديل المنتجات أو بيانات العميل أثناء إعادة المحاولة. اضغط تأكيد وإرسال الطلب لإكمال نفس المحاولة.'),...l.map(id=>{const p=prod(id);return h('div',{class:'row'},h('div',{},h('b',{},p.name),h('div',{class:'pr'},C(p.price*cart[id])+' ج.م')),pendingWebOrder?h('span',{},fq(cart[id],p.unit)):h('div',{class:'qty'},h('button',{onclick:()=>setQty(id,-1)},'−'),h('span',{style:'min-width:70px;text-align:center'},fq(cart[id],p.unit)),h('button',{onclick:()=>setQty(id,1)},'+')))}),
  h('div',{class:'row'},h('b',{},'إجمالي المنتجات'),h('b',{class:'pr'},C(total())+' ج.م')),
  h('div',{class:'note'},'🚚 خدمة التوصيل يتم تحديد تكلفتها وتفاصيلها هاتفيًا مع شركة الشحن بعد تأكيد الطلب.'),
  h('button',{class:'go big',onclick:()=>{cartStep=1;openCart()}},'متابعة لبيانات التوصيل ←'),
  h('button',{class:'sec big',onclick:closeOv},'متابعة التسوق')];
 }else{
- content=[h('div',{class:'note'},'راجع بياناتك كويس قبل تأكيد الطلب. تقدر ترجع للخطوة السابقة لتعديل المنتجات والكميات.'),summary,
- f('name','الاسم'),f('phone','رقم الموبايل'),f('addr','العنوان بالتفصيل',1),f('notes','ملاحظات (اختياري)',1),
+ content=[h('div',{class:'note'},'📝 املأ البيانات التالية لتوصيل طلبك: اكتب اسمك بوضوح، ورقم تليفون يمكن التواصل معك عليه، والعنوان بالتفصيل (المنطقة والشارع ورقم العقار وأي علامة مميزة). الأرقام العربية والإنجليزية مقبولة.'),summary,
+ f('name','الاسم بالكامل',false,{placeholder:'مثال: محمد أحمد'}),f('phone','رقم التليفون الأساسي',false,{type:'tel',inputmode:'tel',autocomplete:'tel',placeholder:'مثال: 01012345678 أو 0501234567',hint:'يُقبل رقم الموبايل المصري أو الأرضي بكود المحافظة. يمكنك كتابة الأرقام بالعربي أو الإنجليزي.'}),f('backupPhone','رقم تليفون إضافي (اختياري)',false,{type:'tel',inputmode:'tel',autocomplete:'tel-national',placeholder:'رقم بديل للتواصل عند الحاجة',hint:'يمكن تركه فارغًا. لو أدخلته، اكتب رقم موبايل أو أرضي صحيح.'}),f('addr','العنوان بالتفصيل',1,{placeholder:'المنطقة، اسم الشارع، رقم العقار، وأقرب علامة مميزة'}),f('notes','ملاحظات (اختياري)',1,{placeholder:'أي تفاصيل تساعدنا في الوصول إليك'}),
  h('b',{},'طريقة الدفع'),h('div',{class:'pay'},h('button',{class:pay==='cash'?'on':'',onclick:()=>{pay='cash';save();openCart()}},'💵 كاش عند الاستلام'),h('button',{class:pay==='instapay'?'on':'',onclick:()=>{pay='instapay';save();openCart()}},'📲 انستاباي')),
  pay==='instapay'&&h('div',{class:'note'},'حوّل المبلغ على انستاباي: ',h('b',{},S.instapay||'(هيتبعتلك على واتساب)'),S.instaName?' ('+S.instaName+')':'',' وابعت صورة التحويل على الواتساب.'),
  h('button',{class:'go big',onclick:submit},busy?'جاري الإرسال...':'تأكيد وإرسال الطلب'),
@@ -148,7 +152,7 @@ if(cartStep===0){
  h('button',{class:'sec big',onclick:closeOv},'متابعة التسوق')];
 }
 ov([h('h3',{},'🛒 سلتك'),progress,stepTitle,...content],'cart')}
-function waMsg(no){const L=['🌿 عطارة أبو نبيل','طلب رقم #'+no,'الاسم: '+info.name,'الموبايل: '+info.phone,'العنوان: '+info.addr,'','الطلب:'];
+function waMsg(no){const L=['🌿 عطارة أبو نبيل','طلب رقم #'+no,'الاسم: '+info.name,'الموبايل: '+info.phone,...(info.backupPhone?['رقم إضافي: '+info.backupPhone]:[]),'العنوان: '+info.addr,'','الطلب:'];
 (waMsg.items||[]).forEach(i=>L.push('• '+i.name+' × '+fq(i.qty,i.unit)+' = '+C(i.line)+' ج.م'));
 L.push('','إجمالي المنتجات: '+C(waMsg.sub)+' ج.م','التوصيل: '+DELIVERY,'الدفع: '+(pay==='cash'?'كاش عند الاستلام':'انستاباي (هبعت صورة التحويل)'));if(info.notes)L.push('ملاحظات: '+info.notes);return L.join('\n')}
 async function validateCartFresh(){const chosen=ids();if(!chosen.length){toast('السلة فارغة');return false}
@@ -165,15 +169,19 @@ return true}
 function buildWebOrderPayload(){
  return {
   p_name:(info.name||'').trim(),
-  p_phone:(info.phone||'').trim(),
+  p_phone:normalizePhone(info.phone),
   p_address:(info.addr||'').trim(),
-  p_notes:(info.notes||'').slice(0,500),
+  p_notes:((info.backupPhone?'رقم إضافي للتواصل: '+normalizePhone(info.backupPhone)+'\n':'')+(info.notes||'')).slice(0,500),
   p_payment:pay,
   p_items:ids().sort().map(id=>({product_id:id,qty:+cart[id]}))
  };
 }
 async function submit(){if(busy)return;
-if((info.name||'').trim().length<2||!/^[0-9+ ]{8,16}$/.test((info.phone||'').trim())||(info.addr||'').trim().length<5)return toast('اكتب الاسم ورقم موبايل صحيح والعنوان بالتفصيل');
+const customerName=(info.name||'').trim();
+if(customerName.length<2)return showFieldError('من فضلك اكتب الاسم بشكل صحيح (اسم لا يقل عن حرفين).','order-name');
+if(!validEgyptPhone(info.phone))return showFieldError('رقم التليفون الأساسي غير صحيح. أدخل 11 رقم موبايل مصري يبدأ بـ 010 أو 011 أو 012 أو 015، أو رقم أرضي بكود المحافظة مثل 0501234567.','order-phone');
+if((info.backupPhone||'').trim()&&!validEgyptPhone(info.backupPhone))return showFieldError('رقم التليفون الإضافي غير صحيح. اتركه فارغًا أو أدخل رقم موبايل أو أرضي صحيح.','order-backupPhone');
+if((info.addr||'').trim().length<5)return showFieldError('العنوان غير مكتمل. اكتب المنطقة والشارع ورقم العقار أو علامة مميزة (5 أحرف على الأقل).','order-addr');
 busy=true;openCart();
 if(!pendingWebOrder){try{if(!await validateCartFresh()){busy=false;openCart();return}}catch(e){busy=false;openCart();toast('مش قادرين نراجع الأسعار والتوافر دلوقتي. جرّب بعد شوية.');return}}
 let orderPayload;
@@ -181,13 +189,13 @@ try{
  if(pendingWebOrder){
   const pp=pendingWebOrder.payload;
   cart={};(pp.p_items||[]).forEach(i=>{cart[i.product_id]=i.qty});
-  info={name:pp.p_name,phone:pp.p_phone,addr:pp.p_address,notes:pp.p_notes||''};
+  info={name:pp.p_name,phone:pp.p_phone,backupPhone:pendingWebOrder.backupPhone||'',addr:pp.p_address,notes:pendingWebOrder.customerNotes??(pp.p_notes||'')};
   pay=pp.p_payment||'cash';save();orderPayload=pp;openCart();
  }else{
   orderPayload=buildWebOrderPayload();
   const requestId=(window.crypto&&window.crypto.randomUUID)?window.crypto.randomUUID():null;
   if(!requestId){busy=false;openCart();toast('المتصفح لا يدعم إنشاء معرّف آمن للطلب. حدّث المتصفح أو تواصل معنا.');return}
-  pendingWebOrder={requestId,payload:orderPayload,
+  pendingWebOrder={requestId,payload:orderPayload,backupPhone:normalizePhone(info.backupPhone||''),customerNotes:(info.notes||''),
    displayItems:ids().map(id=>({name:prod(id).name,unit:prod(id).unit,qty:cart[id],line:prod(id).price*cart[id]})),
    subtotal:total()};
   savePendingWebOrder();
