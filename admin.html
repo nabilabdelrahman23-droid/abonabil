@@ -166,6 +166,7 @@ const rows=await A(p);if(reset)L.replaceChildren();if(rows.length)L.append(...ro
 }catch(e){if(reset)L.replaceChildren(h('p',{class:'mut'},'تعذر تحميل الطلبات. اضغط تحديث وحاول مرة أخرى.'));toast('تعذر تحميل الطلبات: '+e.message)}finally{loading=false;refresh.disabled=false;more.disabled=false}}
 ordersView.reload=()=>load(true);await load(true)}
 async function editRegularOrder(o){
+ if(!['pending_delivery_fee','confirmed'].includes(o.status)){toast('تعديل الطلب متاح قبل بدء التجهيز فقط');return}
  const v=$('#v');v.replaceChildren(h('p',{class:'mut'},'جاري تحميل بيانات الطلب والمنتجات...'));
  try{
   const got=await A('/rest/v1/orders?select=*,order_items(*)&id=eq.'+encodeURIComponent(o.id)+'&limit=1');
@@ -218,7 +219,7 @@ return h('details',{class:'card'+(nw?' new':'')},h('summary',{},h('span',{},h('b
 h('div',{},h('p',{},'📞 '+o.phone),h('p',{},'📍 '+o.address),ship&&ship.area&&h('p',{},'🗺️ منطقة التوصيل: '+ship.area),o.notes&&h('p',{},'📝 '+o.notes),h('p',{},'💳 '+PAY[o.payment_method]+' • المصدر: '+(o.source==='web'?'الموقع':'واتساب')),
 ...o.order_items.map(i=>h('div',{class:'line'},i.name+' × '+C(i.qty)+' '+i.unit+' = '+C(i.line_total)+' ج.م')),h('p',{},'إجمالي المنتجات: '+C(o.subtotal)+' ج.م'),
 ship?h('div',{class:'note'},'🚚 التوصيل الأساسي: '+C(ship.base)+' جنيه'+(ship.packs?' + '+ship.packs+' عبوة/شيكارة جملة × 10 = '+C(ship.extra)+' جنيه':'')+' — إجمالي التوصيل: '+C(ship.total)+' جنيه — الإجمالي شامل التوصيل: '+C(ship.grand)+' جنيه'):h('p',{class:'mut'},'🚚 لم تُسجل تفاصيل التوصيل لهذا الطلب.'),sel(d,'status','الحالة',statusOpts(o)),
-h('div',{class:'row'},h('button',{class:'go',onclick:()=>editRegularOrder(o)},'✏️ تعديل الطلب'),h('button',{class:'go',onclick:async()=>{try{await A('/rest/v1/rpc/admin_change_order_status',{method:'POST',body:{p_order_no:o.order_no,p_new_status:d.status}});toast('تم حفظ حالة الطلب وتسجيلها');draw()}catch(e){toast('تعذر الحفظ: '+e.message)}}},'💾 حفظ'),
+h('div',{class:'row'},...(['pending_delivery_fee','confirmed'].includes(o.status)?[h('button',{class:'go',onclick:()=>editRegularOrder(o)},'✏️ تعديل الطلب')]:[]),h('button',{class:'go',onclick:async()=>{try{await A('/rest/v1/rpc/admin_change_order_status',{method:'POST',body:{p_order_no:o.order_no,p_new_status:d.status}});toast('تم حفظ حالة الطلب وتسجيلها');draw()}catch(e){toast('تعذر الحفظ: '+e.message)}}},'💾 حفظ'),
 h('button',{class:'go',onclick:()=>openReceiptImage(o)},'🧾 إيصال (صورة)'),
 h('button',{class:'sec',onclick:()=>printReceipt(o)},'🖨️ طباعة'),
 (()=>{const ws=h('select',{style:'width:auto;margin:0'},[['80','ورق 80 مم'],['58','ورق 58 مم']].map(([k,t])=>h('option',{value:k,selected:paperW()===k?'':null},t)));ws.onchange=()=>{try{localStorage.setItem('rw',ws.value)}catch(e){}};return ws})(),
