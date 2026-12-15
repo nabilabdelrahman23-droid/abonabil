@@ -133,7 +133,7 @@ h('div',{class:'c'},h('b',{},'إيصال طلب رقم #'+o.order_no)),h('div',{
 h('div',{},'الاسم: '+o.customer_name),h('div',{},'الموبايل: '+o.phone),h('div',{},'العنوان: '+o.address),hr(),
 ...o.order_items.map(i=>h('div',{style:'margin:3px 0'},h('div',{class:'it'},h('b',{},i.name),h('span',{},$f(i.line_total))),h('div',{class:'s'},fq(i.qty,i.unit)+' × '+$f(i.unit_price)))),hr(),
 h('div',{class:'it'},h('span',{},'إجمالي المنتجات'),h('span',{},$f(o.subtotal))),
-ship?h('div',{},h('div',{class:'it'},h('span',{},'التوصيل الأساسي'),h('span',{},$f(ship.base))),h('div',{class:'it'},h('span',{},'زيادة الجملة'),h('span',{},$f(ship.extra))),h('div',{class:'it tot'},h('span',{},'الإجمالي شامل التوصيل'),h('span',{},$f(ship.grand)))):h('div',{class:'it tot'},h('span',{},'الإجمالي'),h('span',{},$f(o.total))),
+ship?h('div',{class:'it tot'},h('span',{},'إجمالي التوصيل'),h('span',{},$f(ship.total))):h('div',{class:'it tot'},h('span',{},'الإجمالي'),h('span',{},$f(o.total))),
 h('div',{},'الدفع: '+(PAY[o.payment_method]||o.payment_method)),o.notes&&h('div',{},'ملاحظات: '+o.notes),hr(),
 h('div',{class:'s'},NOTICE),hr(),h('div',{class:'c'},'شكرًا لتعاملكم معنا'),h('div',{style:'height:8mm'}));
 document.body.append(r);setTimeout(()=>window.print(),50)}
@@ -152,7 +152,7 @@ if(img.naturalWidth){const lw=300,lh=lw*img.naturalHeight/img.naturalWidth;if(dr
 hr();text('إيصال طلب رقم #'+o.order_no,28,true,'c');text(d,19,false,'c');hr();
 text('الاسم: '+o.customer_name,22);text('الموبايل: '+o.phone,22);text('العنوان: '+o.address,22);hr();
 for(const i of o.order_items){pair(i.name,$f(i.line_total),23,true);font(19,false);text(fq(i.qty,i.unit)+' × '+$f(i.unit_price),19);y+=4}
-hr();pair('إجمالي المنتجات',$f(o.subtotal),23,true);if(ship){pair('التوصيل الأساسي',$f(ship.base),21,false);pair('زيادة الجملة',$f(ship.extra),21,false);pair('الإجمالي شامل التوصيل',$f(ship.grand),28,true)}else pair('الإجمالي',$f(o.total),28,true);text('الدفع: '+(PAY[o.payment_method]||o.payment_method),22);if(o.notes)text('ملاحظات: '+o.notes,22);hr();
+hr();pair('إجمالي المنتجات',$f(o.subtotal),23,true);if(ship){pair('إجمالي التوصيل',$f(ship.total),21,false);pair('الإجمالي شامل التوصيل',$f(ship.grand),28,true)}else pair('الإجمالي',$f(o.total),28,true);text('الدفع: '+(PAY[o.payment_method]||o.payment_method),22);if(o.notes)text('ملاحظات: '+o.notes,22);hr();
 text(NOTICE,19);hr();text('شكرًا لتعاملكم معنا',24,true,'c');return y+16}
 const [c0,x0]=mk(10);const hh=lay(x0,false);const [c,x]=mk(hh);lay(x,true);return c}
 async function openReceiptImage(o){toast('جاري تجهيز الإيصال...');let blob;
@@ -182,7 +182,7 @@ function orderDelivery(o){
 }
 function receipt(o){const L=['🌿 عطارة أبو نبيل','إيصال طلب رقم #'+o.order_no,'الاسم: '+o.customer_name,'الموبايل: '+o.phone,'العنوان: '+o.address,...(orderDelivery(o)?.area?['منطقة التوصيل: '+orderDelivery(o).area]:[]),'','الأصناف:'];
 o.order_items.forEach(i=>L.push('• '+i.name+' × '+fq(i.qty,i.unit)+' × '+C(i.unit_price)+' = '+C(i.line_total)+' ج.م'));
-const d=orderDelivery(o);L.push('','إجمالي المنتجات: '+C(o.subtotal)+' ج.م');if(d)L.push('التوصيل الأساسي: '+C(d.base)+' ج.م','زيادة الجملة: '+d.packs+' عبوة/شيكارة × 10 = '+C(d.extra)+' ج.م','إجمالي التوصيل: '+C(d.total)+' ج.م','الإجمالي شامل التوصيل: '+C(d.grand)+' ج.م');else L.push('الإجمالي: '+C(o.total)+' ج.م','التوصيل: لم تُسجل تفاصيل التوصيل لهذا الطلب.');L.push('الدفع: '+PAY[o.payment_method],'الحالة: '+ST[o.status]);return L.join('\n')}
+const d=orderDelivery(o);L.push('','إجمالي المنتجات: '+C(o.subtotal)+' ج.م');if(d)L.push('إجمالي التوصيل: '+C(d.total)+' ج.م','الإجمالي شامل التوصيل: '+C(d.grand)+' ج.م');else L.push('الإجمالي: '+C(o.total)+' ج.م','التوصيل: لم تُسجل تفاصيل التوصيل لهذا الطلب.');L.push('الدفع: '+PAY[o.payment_method],'الحالة: '+ST[o.status]);return L.join('\n')}
 async function ordersView(){const v=$('#v'),qi=h('input',{placeholder:'🔍 ابحث بالاسم أو الموبايل',value:oq}),si=h('select',{},[['','كل الحالات']].concat(Object.entries(ACTIVE_ST)).map(([k,t])=>h('option',{value:k,selected:os===k?'':null},t))),L=h('div');
 let t,offset=0,loading=false;const more=h('button',{class:'sec',style:'width:100%;margin:12px 0;display:none',onclick:()=>load(false)},'تحميل طلبات أقدم');
 const refresh=h('button',{class:'sec',onclick:()=>load(true)},'↻ تحديث الطلبات');
@@ -247,7 +247,7 @@ const nw=o.status===NEW;
 return h('details',{class:'card'+(nw?' new':'')},h('summary',{},h('span',{},h('b',{},'#'+o.order_no+' — '+o.customer_name),h('div',{class:'mut'},'📞 '+o.phone),h('div',{class:'mut'},new Date(o.created_at).toLocaleString('ar-EG'))),h('span',{},h('span',{class:'badge'+(nw?' new':'')},ST[o.status]||o.status),h('div',{},C(ship?ship.grand:o.total)+' ج.م'))),
 h('div',{},h('p',{},'📞 '+o.phone),h('p',{},'📍 '+o.address),ship&&ship.area&&h('p',{},'🗺️ منطقة التوصيل: '+ship.area),o.notes&&h('p',{},'📝 '+o.notes),h('p',{},'💳 '+PAY[o.payment_method]+' • المصدر: '+(o.source==='web'?'الموقع':'واتساب')),
 ...o.order_items.map(i=>h('div',{class:'line'},i.name+' × '+C(i.qty)+' '+i.unit+' = '+C(i.line_total)+' ج.م')),h('p',{},'إجمالي المنتجات: '+C(o.subtotal)+' ج.م'),
-ship?h('div',{class:'note'},'🚚 التوصيل الأساسي: '+C(ship.base)+' جنيه'+(ship.packs?' + '+ship.packs+' عبوة/شيكارة جملة × 10 = '+C(ship.extra)+' جنيه':'')+' — إجمالي التوصيل: '+C(ship.total)+' جنيه — الإجمالي شامل التوصيل: '+C(ship.grand)+' جنيه'):h('p',{class:'mut'},'🚚 لم تُسجل تفاصيل التوصيل لهذا الطلب.'),sel(d,'status','الحالة',statusOpts(o)),
+ship?h('div',{class:'note'},'🚚 إجمالي التوصيل: '+C(ship.total)+' جنيه — الإجمالي شامل التوصيل: '+C(ship.grand)+' جنيه'):h('p',{class:'mut'},'🚚 لم تُسجل تفاصيل التوصيل لهذا الطلب.'),sel(d,'status','الحالة',statusOpts(o)),
 h('div',{class:'row'},...(['pending_delivery_fee','confirmed'].includes(o.status)?[h('button',{class:'go',onclick:()=>editRegularOrder(o)},'✏️ تعديل الطلب')]:[]),h('button',{class:'go',onclick:async()=>{try{await A('/rest/v1/rpc/admin_change_order_status',{method:'POST',body:{p_order_no:o.order_no,p_new_status:d.status}});toast('تم حفظ حالة الطلب وتسجيلها');draw()}catch(e){toast('تعذر الحفظ: '+e.message)}}},'💾 حفظ'),
 h('button',{class:'go',onclick:()=>openReceiptImage(o)},'🧾 إيصال (صورة)'),
 h('button',{class:'sec',onclick:()=>printReceipt(o)},'🖨️ طباعة'),
