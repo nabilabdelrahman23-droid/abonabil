@@ -90,6 +90,13 @@ footer{grid-column:1/-1;text-align:center;color:var(--mut);font-size:12px;paddin
 @media(max-width:600px){input,textarea,select{font-size:16px!important}}
 
 
+.order-summary{margin:10px 0 14px;padding:14px;border-radius:18px;background:#284d27;color:#fff}
+.os-title{color:#f6e3a3;font-weight:800;font-size:17px;margin-bottom:6px}
+.os-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;font-size:16px}
+.os-row strong{font-weight:800;white-space:nowrap}
+.os-total{margin-top:8px;padding:12px 14px;border-radius:12px;background:#faf0cf;color:#284d27}
+.os-total span{display:block;font-weight:700;font-size:15px}
+.os-total strong{display:block;font-size:28px;font-weight:900;margin-top:4px;white-space:nowrap}
 .delivery-preview{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 14px;padding:12px 14px;border:1px solid #c9d9c5;border-radius:12px;background:#edf5eb;color:#24452a;font-size:15px;line-height:1.5}
 .delivery-preview-item{display:flex;align-items:center;gap:7px;font-weight:700}
 .delivery-preview-item strong{white-space:nowrap;font-size:17px;color:#14501f;font-weight:900}
@@ -206,10 +213,12 @@ function updateDeliveryPreview(){
  const d=deliveryBreakdown(info.area);
  if(!d.tier){el.className='delivery-preview';el.textContent='اختار منطقة التوصيل لعرض رسوم التوصيل والإجمالي.';return}
  const sub=total();
- el.className='delivery-preview';
+ el.className='order-summary';
  el.innerHTML=
-  '<div class="delivery-preview-item"><span>التوصيل</span><strong>'+C(d.total)+' جنيه</strong></div>'+
-  '<div class="delivery-preview-item delivery-preview-final"><span>الإجمالي النهائي</span><strong>'+C(sub+d.total)+' جنيه</strong></div>';
+  '<div class="os-title">ملخص حساب الطلب</div>'+
+  '<div class="os-row"><span>إجمالي المنتجات</span><strong>'+C(sub)+' جنيه</strong></div>'+
+  '<div class="os-row"><span>إجمالي التوصيل</span><strong>'+C(d.total)+' جنيه</strong></div>'+
+  '<div class="os-total"><span>الإجمالي المطلوب عند التأكيد</span><strong>'+C(sub+d.total)+' جنيه</strong></div>';
 }
 function renderDeliveryAreaOptions(query=''){const box=$('#delivery-area-list');if(!box)return;const q=norm(query);box.replaceChildren();for(const [tier,areas] of Object.entries(DELIVERY_AREAS)){const matches=areas.filter(a=>!q||norm(a).includes(q));if(!matches.length)continue;const rate=DELIVERY_RATES[tier];box.append(h('div',{class:'delivery-area-group'},(tier==='near'?'قريب — ':tier==='medium'?'متوسط — ':'بعيد — ')+rate+' جنيه'));for(const area of matches){const selected=norm(info.area)===norm(area);box.append(h('button',{type:'button',class:'delivery-area-option'+(selected?' selected':''),onclick:()=>{info.area=area;const input=$('#order-area');if(input)input.value=area;save();box.style.display='none';updateDeliveryPreview()}},area,h('span',{},rate+' جنيه')))}}if(!box.children.length)box.append(h('div',{class:'delivery-area-empty'},'مفيش منطقة مطابقة للبحث.'))}
 function openCart(){const l=ids();if(!l.length)return closeOv();
