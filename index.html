@@ -131,7 +131,27 @@ function deliveryBreakdown(area){const tier=deliveryTier(area),base=tier?DELIVER
 const $=s=>document.querySelector(s),C=n=>(+(+n).toFixed(2)).toLocaleString('en');
 async function api(p,o={}){const hd={apikey:K,'Content-Type':'application/json'};const r=await fetch(U+p,{method:o.method||'GET',headers:hd,body:o.body?JSON.stringify(o.body):undefined});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}if(!r.ok){const e=new Error((j&&(j.message||j.msg||j.error_description))||r.status);e.status=r.status;throw e}return j}
 function h(t,a,...k){const e=document.createElement(t);for(const x in a||{}){const v=a[x];if(x==='class')e.className=v;else if(x==='value')e.value=v;else if(x.startsWith('on'))e[x]=v;else if(v!==false&&v!=null)e.setAttribute(x,v)}for(const c of k.flat())if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(c));return e}
-function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3500)}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',Math.max(3500,String(m).length*70))}
+function errMsg(e){
+ const raw=String((e&&(e.message||e.msg||e.error_description))||e||'').trim(),m=raw.toLowerCase(),st=e&&e.status;
+ if(raw==='login')return 'انتهت الجلسة. سجّل دخول من جديد.';
+ if(/products_available_needs_price/.test(m))return 'لا يمكن تفعيل منتج بدون سعر.';
+ if(/one_active_per_normalized_phone/.test(m))return 'فيه طلب نشط تاني على نفس رقم الموبايل. أنهِ أو ألغِ الطلب ده الأول.';
+ if(/[\u0600-\u06FF]/.test(raw))return raw;
+ if(/duplicate key|unique constraint/.test(m))return 'القيمة دي موجودة قبل كده ومينفعش تتكرر.';
+ if(/failed to fetch|networkerror|load failed|network request failed/.test(m))return 'الاتصال ضعيف أو النت مقطوع. تأكد من الإنترنت وحاول تاني.';
+ if(/jwt expired|invalid jwt|jwt/.test(m)||st===401)return 'انتهت الجلسة أو الصلاحية. سجّل دخول من جديد.';
+ if(/row-level security|permission denied|not allowed/.test(m)||st===403)return 'مفيش صلاحية لتنفيذ العملية دي.';
+ if(st===429||/rate limit|too many/.test(m))return 'محاولات كتير في وقت قصير. استنى شوية وحاول تاني.';
+ if(/foreign key/.test(m))return 'مينفعش تنفّذ العملية دي لأن العنصر مرتبط ببيانات تانية.';
+ if(/check constraint/.test(m))return 'فيه قيمة مدخلة غير مسموحة. راجع البيانات.';
+ const nc=m.match(/null value in column "?([a-z_0-9]+)"?/);if(nc)return 'فيه بيانات مطلوبة ناقصة ('+nc[1]+').';
+ if(/invalid input syntax/.test(m))return 'فيه قيمة مكتوبة بصيغة غلط. راجع الأرقام والتواريخ.';
+ if(/value too long/.test(m))return 'فيه نص أطول من المسموح.';
+ if(/timeout|timed out/.test(m)||st===504)return 'السيرفر اتأخر في الرد. حاول تاني بعد شوية.';
+ if(st>=500)return 'فيه مشكلة مؤقتة في السيرفر. حاول تاني بعد شوية.';
+ return 'السيرفر رفض العملية. راجع البيانات وحاول مرة أخرى.';
+}
 let cats=[],prods=[],S={},cart={},info={},pay='cash',cur='all',q='',busy=false,cartStep=0;
 let pendingWebOrder=null;
 try{
@@ -173,7 +193,7 @@ async function openChangeRequest(){
    const ph=h('input',{id:'cr-phone',type:'tel',inputmode:'tel',placeholder:'رقم الموبايل المسجل في الطلب'});
    body.push(h('div',{class:'note'},'اكتب رقم الطلب ورقم الهاتف المسجل عليه. تقدر تطلب التعديل أو الإلغاء طالما الطلب لم يبدأ تجهيزه.'),
     h('label',{},'رقم الطلب',no),h('label',{},'رقم الهاتف',ph),
-    h('button',{class:'go big',onclick:async()=>{orderNo=no.value.trim();phone=ph.value.trim();if(!orderNo||!/^\d+$/.test(orderNo)||!validEgyptPhone(phone))return toast('راجع رقم الطلب ورقم الهاتف');try{const r=await api('/functions/v1/super-handler',{method:'POST',body:{action:'lookup',orderNo:Number(orderNo),phone:normalizePhone(phone)}});order=r.data;items=(order.items||[]).map(x=>({...x,qty:+x.qty}));root()}catch(e){toast(e.message||'تعذر العثور على الطلب')}}},'عرض الطلب'));
+    h('button',{class:'go big',onclick:async()=>{orderNo=no.value.trim();phone=ph.value.trim();if(!orderNo||!/^\d+$/.test(orderNo)||!validEgyptPhone(phone))return toast('راجع رقم الطلب ورقم الهاتف');try{const r=await api('/functions/v1/super-handler',{method:'POST',body:{action:'lookup',orderNo:Number(orderNo),phone:normalizePhone(phone)}});order=r.data;items=(order.items||[]).map(x=>({...x,qty:+x.qty}));root()}catch(e){toast(errMsg(e))}}},'عرض الطلب'));
   }else{
    body.push(h('div',{class:'note'},'طلب رقم #'+order.order_no+' — '+(order.customer_name||'')+' — الإجمالي الحالي '+C(order.total)+' ج.م'));
    body.push(h('div',{class:'pay'},h('button',{class:requestType==='edit'?'on':'',onclick:()=>{requestType='edit';root()}},'✏️ تعديل المنتجات'),h('button',{class:requestType==='cancel'?'on':'',onclick:()=>{requestType='cancel';root()}},'🗑️ طلب إلغاء')));
@@ -189,7 +209,7 @@ async function openChangeRequest(){
     body.push(h('h4',{},'الأصناف التي تريدها في الطلب بعد التعديل'),list,h('h4',{},'إضافة أصناف'),catSel,searchInput,picker);
    }else body.push(h('div',{class:'note'},'سيتم إرسال طلب إلغاء للمتجر، ولن يتم إلغاء الطلب إلا بعد مراجعته.'));
    const msg=h('textarea',{rows:3,placeholder:requestType==='edit'?'اكتب أي توضيح إضافي (مثلاً: استبدال أو تعديل معين)':'اكتب سبب الإلغاء',style:'width:100%;padding:11px;border:1px solid var(--line);border-radius:11px;background:#fffefa;font:inherit'});
-   const submitBtn=h('button',{class:'go big',onclick:async()=>{if(msg.value.trim().length<3)return toast('اكتب توضيحًا من 3 أحرف على الأقل');if(requestType==='edit'&&!items.length)return toast('لازم الطلب يحتوي على صنف واحد على الأقل');const changes=requestType==='edit'?{version:1,items:items.map(x=>({order_item_id:x.order_item_id||null,product_id:x.product_id,name:x.name,unit:x.unit,qty:+x.qty}))}:null;try{await api('/functions/v1/super-handler',{method:'POST',body:{action:'submit',orderNo:Number(orderNo),phone:normalizePhone(phone),requestType,message:msg.value.trim(),requestedChanges:changes}});ov([h('h3',{},'✅ تم إرسال طلبك'),h('div',{class:'note'},'وصل طلبك للمتجر للمراجعة. التعديلات لن تُطبّق إلا بعد مراجعة الإدارة.'),h('button',{class:'go big',onclick:closeOv},'إغلاق')]);}catch(e){toast(e.message||'تعذر إرسال الطلب')}}},requestType==='edit'?'إرسال طلب التعديل':'إرسال طلب الإلغاء');
+   const submitBtn=h('button',{class:'go big',onclick:async()=>{if(msg.value.trim().length<3)return toast('اكتب توضيحًا من 3 أحرف على الأقل');if(requestType==='edit'&&!items.length)return toast('لازم الطلب يحتوي على صنف واحد على الأقل');const changes=requestType==='edit'?{version:1,items:items.map(x=>({order_item_id:x.order_item_id||null,product_id:x.product_id,name:x.name,unit:x.unit,qty:+x.qty}))}:null;try{await api('/functions/v1/super-handler',{method:'POST',body:{action:'submit',orderNo:Number(orderNo),phone:normalizePhone(phone),requestType,message:msg.value.trim(),requestedChanges:changes}});ov([h('h3',{},'✅ تم إرسال طلبك'),h('div',{class:'note'},'وصل طلبك للمتجر للمراجعة. التعديلات لن تُطبّق إلا بعد مراجعة الإدارة.'),h('button',{class:'go big',onclick:closeOv},'إغلاق')]);}catch(e){toast(errMsg(e))}}},requestType==='edit'?'إرسال طلب التعديل':'إرسال طلب الإلغاء');
    const backBtn=h('button',{class:'sec big',onclick:()=>{order=null;root()}},'العودة للبحث عن طلب آخر');
    const actions=h('div',{class:'change-actions'},h('label',{},'ملاحظاتك للمتجر',msg),h('div',{class:'change-action-buttons'},submitBtn,backBtn));
    ov([h('div',{class:'change-scroll'},body),actions],'change-request');
@@ -300,7 +320,7 @@ try{
    subtotal:total()};
   savePendingWebOrder();
  }
-}catch(e){busy=false;openCart();toast(e.message||'تعذر تجهيز الطلب بأمان.');return}
+}catch(e){busy=false;openCart();toast(errMsg(e));return}
 waMsg.items=pendingWebOrder.displayItems||ids().filter(id=>prod(id)).map(id=>({name:prod(id).name,unit:prod(id).unit,qty:cart[id],line:prod(id).price*cart[id]}));waMsg.sub=pendingWebOrder.subtotal??total();waMsg.delivery=pendingWebOrder.delivery||deliveryBreakdown(info.area);
 try{const no=await api('/rest/v1/rpc/create_order_web_v3',{method:'POST',body:{...orderPayload,p_request_id:pendingWebOrder.requestId}});
 pendingWebOrder=null;cartStep=0;try{localStorage.removeItem('abn_pending_web_order')}catch(e){}
@@ -317,7 +337,7 @@ h('div',{class:'note'},'🚚 المنطقة: '+(info.area||'')+' — التوص�
 w?h('a',{class:'go big',href:'https://wa.me/'+w+'?text='+encodeURIComponent(waMsg(no)),target:'_blank',rel:'noopener'},'إرسال تفاصيل الطلب على واتساب'):h('p',{class:'note'},'تم تسجيل الطلب، وهنتواصل معاك على رقم الموبايل اللي كتبته.'),
 w&&h('p',{style:'color:var(--mut);font-size:13px'},'طلبك اتسجل بالفعل. إرسال رسالة واتساب خطوة إضافية لتسهيل التواصل، ومش مطلوب تعيد الطلب.'),
 h('button',{class:'sec big',onclick:closeOv},'إغلاق')])}
-catch(e){busy=false;openCart();if(e.status&&e.status>=400&&e.status<500){pendingWebOrder=null;try{localStorage.removeItem('abn_pending_web_order')}catch(x){}toast('السيرفر رفض تسجيل الطلب. راجع البيانات وحاول مرة أخرى.')}else toast('الاتصال انقطع ومش قادرين نأكد هل الطلب اتسجل. أعد المحاولة بنفس البيانات؛ الموقع هيستخدم نفس معرّف الطلب لمنع التكرار.')}}
+catch(e){busy=false;openCart();if(e.status&&e.status>=400&&e.status<500){pendingWebOrder=null;try{localStorage.removeItem('abn_pending_web_order')}catch(x){}toast(errMsg(e))}else toast('الاتصال انقطع ومش قادرين نأكد هل الطلب اتسجل. أعد المحاولة بنفس البيانات؛ الموقع هيستخدم نفس معرّف الطلب لمنع التكرار.')}}
 (async()=>{try{[cats,prods]=await Promise.all([api('/rest/v1/categories?select=*&active=eq.true&order=sort.asc'),api('/rest/v1/products?select=*&price=gt.0&order=sort.asc,name.asc')]);
 try{(await api('/rest/v1/settings?select=*')).forEach(r=>S[r.key]=r.value)}catch(e){}
 if(!pendingWebOrder){Object.keys(cart).forEach(id=>{const p=prod(id);if(!p)delete cart[id];else if(cart[id]<minOf(p))cart[id]=minOf(p)});save()}
