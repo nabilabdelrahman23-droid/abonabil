@@ -51,6 +51,18 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
 .ph{display:flex;align-items:center;justify-content:center;background:var(--line)}
 .prow{display:flex;gap:10px;align-items:center}
 .badge{background:var(--gold-soft);color:#55451e;border:1px solid #dfca91;border-radius:10px;padding:3px 10px;font-size:12px;font-weight:700}
+
+/* ألوان مميزة لشارات حالات الطلبات فقط */
+.badge.st-pending_delivery_fee{background:#fde8e7;color:#a12620;border-color:#efb8b3}
+.badge.st-confirmed{background:#e5efff;color:#20518e;border-color:#b8d0f0}
+.badge.st-preparing{background:#fff0d8;color:#89520d;border-color:#f0d19d}
+.badge.st-ready_for_delivery{background:#efe7ff;color:#633ba0;border-color:#d4c1f2}
+.badge.st-out_for_delivery{background:#dff4f3;color:#126b68;border-color:#a9dedb}
+.badge.st-delivered{background:#e1f3e5;color:#17632b;border-color:#b5dbbd}
+.badge.st-delivery_failed{background:#ffeadb;color:#a34817;border-color:#efc19f}
+.badge.st-cancelled{background:#ececef;color:#555965;border-color:#c9cbd1}
+.badge.st-awaiting_customer,.badge.st-rejected{background:#f1e8e8;color:#765252;border-color:#ddc4c4}
+
 .th{width:96px;height:96px;object-fit:cover;border-radius:10px;display:block;margin-bottom:6px;background:#f3efdf}
 .line{padding:4px 0;border-bottom:1px dashed var(--line);font-size:14px}
 #toast{position:fixed;inset:auto 0 20px;margin:auto;width:max-content;max-width:90%;background:#243126;color:#fff;padding:10px 16px;border-radius:24px;z-index:60;display:none;box-shadow:0 4px 16px rgba(0,0,0,.18);font-size:13px}
@@ -244,7 +256,7 @@ async function editRegularOrder(o){
 }
 function orderCard(o){const d={status:o.status},ship=orderDelivery(o);
 const nw=o.status===NEW;
-return h('details',{class:'card'+(nw?' new':'')},h('summary',{},h('span',{},h('b',{},'#'+o.order_no+' — '+o.customer_name),h('div',{class:'mut'},'📞 '+o.phone),h('div',{class:'mut'},new Date(o.created_at).toLocaleString('ar-EG'))),h('span',{},h('span',{class:'badge'+(nw?' new':'')},ST[o.status]||o.status),h('div',{},C(ship?ship.grand:o.total)+' ج.م'))),
+return h('details',{class:'card'+(nw?' new':'')},h('summary',{},h('span',{},h('b',{},'#'+o.order_no+' — '+o.customer_name),h('div',{class:'mut'},'📞 '+o.phone),h('div',{class:'mut'},new Date(o.created_at).toLocaleString('ar-EG'))),h('span',{},h('span',{class:'badge st-'+String(o.status||'').replace(/[^a-z0-9_-]/gi,'')+(nw?' new':'')},ST[o.status]||o.status),h('div',{},C(ship?ship.grand:o.total)+' ج.م'))),
 h('div',{},h('p',{},'📞 '+o.phone),h('p',{},'📍 '+o.address),ship&&ship.area&&h('p',{},'🗺️ منطقة التوصيل: '+ship.area),o.notes&&h('p',{},'📝 '+o.notes),h('p',{},'💳 '+PAY[o.payment_method]+' • المصدر: '+(o.source==='web'?'الموقع':'واتساب')),
 ...o.order_items.map(i=>h('div',{class:'line'},i.name+' × '+C(i.qty)+' '+i.unit+' = '+C(i.line_total)+' ج.م')),h('p',{},'إجمالي المنتجات: '+C(o.subtotal)+' ج.م'),
 ship?h('div',{class:'note'},'🚚 إجمالي التوصيل: '+C(ship.total)+' جنيه — الإجمالي شامل التوصيل: '+C(ship.grand)+' جنيه'):h('p',{class:'mut'},'🚚 لم تُسجل تفاصيل التوصيل لهذا الطلب.'),sel(d,'status','الحالة',statusOpts(o)),
