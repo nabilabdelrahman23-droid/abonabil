@@ -107,7 +107,7 @@ const DELIVERY='يتم حساب التوصيل تلقائيًا حسب المن�
 const DELIVERY_AREAS={
  near:['منطقة الجلاء','منطقة أحمد ماهر','منطقة الترعة','منطقة النخلة','منطقة حي الجامعة','منطقة عبدالسلام عارف','منطقة المجزر','منطقة المطافي','منطقة مستشفى الصدر','منطقة سامية الجمل','منطقة آداب','منطقة مشعل','منطقة مساكن العبور','منطقة السلخانة'],
  medium:['منطقة جيهان','منطقة محمد فتحي','منطقة المدير','منطقة الحوار','منطقة الشيخة عائشة','منطقة العباسي','شارع البحر','المشاية السفلية','سور المحطة','منطقة الحسينية','شارع بورسعيد','شارع الجيش','مدينة مبارك','شارع الجمهورية'],
- far:['جديلة','توريل','قولنجيل','طلخا','ميت خميس','السريع','سندوب','الموقف الجديد']
+ far:['جديلة','توريل','قولونجيل','طلخا','ميت خميس','السريع','سندوب','الموقف الجديد']
 };
 const DELIVERY_RATES={near:30,medium:40,far:50};
 function deliveryTier(area){const a=norm(area);for(const [tier,list] of Object.entries(DELIVERY_AREAS))if(list.some(x=>norm(x)===a))return tier;return null}
@@ -242,10 +242,11 @@ function buildWebOrderPayload(){
  return {
   p_name:(info.name||'').trim(),
   p_phone:normalizePhone(info.phone),
-  p_address:('المنطقة: '+(info.area||'')+' | '+(info.addr||'').trim()).trim(),
-  p_notes:('تفاصيل التوصيل: '+C(deliveryBreakdown(info.area).base)+' جنيه أساسي + '+deliveryBreakdown(info.area).packs+' عبوة/شيكارة جملة × 10 جنيه = '+C(deliveryBreakdown(info.area).total)+' جنيه\n'+(info.backupPhone?'رقم إضافي للتواصل: '+normalizePhone(info.backupPhone)+'\n':'')+(info.notes||'')).slice(0,500),
+  p_address:(info.addr||'').trim(),
+  p_notes:((info.backupPhone?'رقم إضافي للتواصل: '+normalizePhone(info.backupPhone)+'\n':'')+(info.notes||'')).slice(0,500),
   p_payment:pay,
-  p_items:ids().sort().map(id=>({product_id:id,qty:+cart[id]}))
+  p_items:ids().sort().map(id=>({product_id:id,qty:+cart[id]})),
+  p_delivery_area:(info.area||'').trim()
  };
 }
 async function submit(){if(busy)return;
@@ -275,7 +276,7 @@ try{
  }
 }catch(e){busy=false;openCart();toast(e.message||'تعذر تجهيز الطلب بأمان.');return}
 waMsg.items=pendingWebOrder.displayItems||ids().filter(id=>prod(id)).map(id=>({name:prod(id).name,unit:prod(id).unit,qty:cart[id],line:prod(id).price*cart[id]}));waMsg.sub=pendingWebOrder.subtotal??total();waMsg.delivery=pendingWebOrder.delivery||deliveryBreakdown(info.area);
-try{const no=await api('/rest/v1/rpc/create_order_web_v2',{method:'POST',body:{...orderPayload,p_request_id:pendingWebOrder.requestId}});
+try{const no=await api('/rest/v1/rpc/create_order_web_v3',{method:'POST',body:{...orderPayload,p_request_id:pendingWebOrder.requestId}});
 pendingWebOrder=null;cartStep=0;try{localStorage.removeItem('abn_pending_web_order')}catch(e){}
 const w=(S.whatsapp||'').replace(/\D/g,'');cart={};save();drawList();drawBar();busy=false;
 ov([h('h3',{},'✅ تم استلام طلبك'),h('div',{class:'note'},'رقم طلبك: ',h('b',{},'#'+no)),
