@@ -86,6 +86,8 @@ footer{grid-column:1/-1;text-align:center;color:var(--mut);font-size:12px;paddin
   .sheet{padding-left:13px;padding-right:13px}
 }
 @media(min-width:900px){header img{width:116px;height:116px}.bar{padding-top:18px}main{padding-left:18px;padding-right:18px}}
+/* iOS Safari: prevent automatic zoom when focusing form controls */
+@media(max-width:600px){input,textarea,select{font-size:16px!important}}
 
 
 .delivery-preview{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 14px;padding:12px 14px;border:1px solid #c9d9c5;border-radius:12px;background:#edf5eb;color:#24452a;font-size:15px;line-height:1.5}
