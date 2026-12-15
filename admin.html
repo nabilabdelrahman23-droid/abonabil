@@ -143,8 +143,15 @@ if(bnEl&&bnEl.isConnected)bnEl.replaceChildren(...(n?[h('div',{class:'banner'},h
 const tb=$('#tab_orders');if(tb){const o=tb.querySelector('.cnt');if(o)o.remove();if(n)tb.append(h('span',{class:'cnt'},String(n)))}
 document.title=(n?'('+n+') ':'')+'لوحة تحكم عطارة أبونبيل'}catch(e){}}
 const wa=p=>{p=(p||'').replace(/\D/g,'');return p.startsWith('0')?'20'+p.slice(1):p};
-function orderDelivery(o){const m=String(o.notes||'').match(/تفاصيل التوصيل:\s*([\d,.]+) جنيه أساسي \+ ([\d,.]+) عبوة\/شيكارة جملة × 10 جنيه = ([\d,.]+) جنيه/);if(!m)return null;const base=Number(m[1].replace(/,/g,'')),packs=Number(m[2].replace(/,/g,'')),total=Number(m[3].replace(/,/g,''));return {base,packs,extra:packs*10,total,grand:(+o.subtotal||+o.total||0)+total}}
-function receipt(o){const L=['🌿 عطارة أبو نبيل','إيصال طلب رقم #'+o.order_no,'الاسم: '+o.customer_name,'الموبايل: '+o.phone,'العنوان: '+o.address,'','الأصناف:'];
+function orderDelivery(o){
+ if(o.delivery_fee!==null&&o.delivery_fee!==undefined&&o.delivery_base_fee!==null&&o.delivery_base_fee!==undefined){
+  const base=Number(o.delivery_base_fee)||0,total=Number(o.delivery_fee)||0,extra=Math.max(0,total-base),packs=extra/10;
+  return {area:o.delivery_area||'',base,packs,extra,total,grand:Number(o.total??((+o.subtotal||0)+total))};
+ }
+ const m=String(o.notes||'').match(/تفاصيل التوصيل:\s*([\d,.]+) جنيه أساسي \+ ([\d,.]+) عبوة\/شيكارة جملة × 10 جنيه = ([\d,.]+) جنيه/);
+ if(!m)return null;const base=Number(m[1].replace(/,/g,'')),packs=Number(m[2].replace(/,/g,'')),total=Number(m[3].replace(/,/g,''));return {area:'',base,packs,extra:packs*10,total,grand:(+o.subtotal||0)+total}
+}
+function receipt(o){const L=['🌿 عطارة أبو نبيل','إيصال طلب رقم #'+o.order_no,'الاسم: '+o.customer_name,'الموبايل: '+o.phone,'العنوان: '+o.address,...(orderDelivery(o)?.area?['منطقة التوصيل: '+orderDelivery(o).area]:[]),'','الأصناف:'];
 o.order_items.forEach(i=>L.push('• '+i.name+' × '+fq(i.qty,i.unit)+' × '+C(i.unit_price)+' = '+C(i.line_total)+' ج.م'));
 const d=orderDelivery(o);L.push('','إجمالي المنتجات: '+C(o.subtotal)+' ج.م');if(d)L.push('التوصيل الأساسي: '+C(d.base)+' ج.م','زيادة الجملة: '+d.packs+' عبوة/شيكارة × 10 = '+C(d.extra)+' ج.م','إجمالي التوصيل: '+C(d.total)+' ج.م','الإجمالي شامل التوصيل: '+C(d.grand)+' ج.م');else L.push('الإجمالي: '+C(o.total)+' ج.م','التوصيل: لم تُسجل تفاصيل التوصيل لهذا الطلب.');L.push('الدفع: '+PAY[o.payment_method],'الحالة: '+ST[o.status]);return L.join('\n')}
 async function ordersView(){const v=$('#v'),qi=h('input',{placeholder:'🔍 ابحث بالاسم أو الموبايل',value:oq}),si=h('select',{},[['','كل الحالات']].concat(Object.entries(ACTIVE_ST)).map(([k,t])=>h('option',{value:k,selected:os===k?'':null},t))),L=h('div');
@@ -208,7 +215,7 @@ async function editRegularOrder(o){
 function orderCard(o){const d={status:o.status},ship=orderDelivery(o);
 const nw=o.status===NEW;
 return h('details',{class:'card'+(nw?' new':'')},h('summary',{},h('span',{},h('b',{},'#'+o.order_no+' — '+o.customer_name),h('div',{class:'mut'},'📞 '+o.phone),h('div',{class:'mut'},new Date(o.created_at).toLocaleString('ar-EG'))),h('span',{},h('span',{class:'badge'+(nw?' new':'')},ST[o.status]||o.status),h('div',{},C(ship?ship.grand:o.total)+' ج.م'))),
-h('div',{},h('p',{},'📞 '+o.phone),h('p',{},'📍 '+o.address),o.notes&&h('p',{},'📝 '+o.notes),h('p',{},'💳 '+PAY[o.payment_method]+' • المصدر: '+(o.source==='web'?'الموقع':'واتساب')),
+h('div',{},h('p',{},'📞 '+o.phone),h('p',{},'📍 '+o.address),ship&&ship.area&&h('p',{},'🗺️ منطقة التوصيل: '+ship.area),o.notes&&h('p',{},'📝 '+o.notes),h('p',{},'💳 '+PAY[o.payment_method]+' • المصدر: '+(o.source==='web'?'الموقع':'واتساب')),
 ...o.order_items.map(i=>h('div',{class:'line'},i.name+' × '+C(i.qty)+' '+i.unit+' = '+C(i.line_total)+' ج.م')),h('p',{},'إجمالي المنتجات: '+C(o.subtotal)+' ج.م'),
 ship?h('div',{class:'note'},'🚚 التوصيل الأساسي: '+C(ship.base)+' جنيه'+(ship.packs?' + '+ship.packs+' عبوة/شيكارة جملة × 10 = '+C(ship.extra)+' جنيه':'')+' — إجمالي التوصيل: '+C(ship.total)+' جنيه — الإجمالي شامل التوصيل: '+C(ship.grand)+' جنيه'):h('p',{class:'mut'},'🚚 لم تُسجل تفاصيل التوصيل لهذا الطلب.'),sel(d,'status','الحالة',statusOpts(o)),
 h('div',{class:'row'},h('button',{class:'go',onclick:()=>editRegularOrder(o)},'✏️ تعديل الطلب'),h('button',{class:'go',onclick:async()=>{try{await A('/rest/v1/rpc/admin_change_order_status',{method:'POST',body:{p_order_no:o.order_no,p_new_status:d.status}});toast('تم حفظ حالة الطلب وتسجيلها');draw()}catch(e){toast('تعذر الحفظ: '+e.message)}}},'💾 حفظ'),
@@ -222,7 +229,7 @@ async function requestsView(){
  const v=$('#v'),L=h('div'),refresh=h('button',{class:'sec',onclick:load},'↻ تحديث الطلبات');
  v.replaceChildren(h('div',{class:'row'},h('h3',{style:'margin:4px 0;flex:1'},'طلبات تعديل وإلغاء العملاء'),refresh),h('p',{class:'help'},'من هنا تراجع طلب العميل. طلب التعديل يفتح لك الطلب لتعديل الأصناف والكميات، ولا يُعتمد إلا بعد حفظ التعديلات. طلب الإلغاء يُنفّذ عند الموافقة.'),L);
  async function load(){refresh.disabled=true;L.replaceChildren(h('p',{class:'mut'},'جاري تحميل الطلبات...'));
-  try{const rows=await A('/rest/v1/order_change_requests?select=*,orders(id,order_no,customer_name,phone,address,notes,payment_method,total,status,order_items(*))&order=created_at.desc&limit=200');
+  try{const rows=await A('/rest/v1/order_change_requests?select=*,orders(id,order_no,customer_name,phone,address,notes,payment_method,total,status,delivery_fee,delivery_base_fee,delivery_area,order_items(*))&order=created_at.desc&limit=200');
    L.replaceChildren();if(!rows.length){L.append(h('div',{class:'card mut'},'لا توجد طلبات تعديل أو إلغاء مسجلة حاليًا.'));return}
    const pending=rows.filter(x=>x.status==='pending').length;
    L.append(h('div',{class:'row',style:'margin-bottom:8px'},h('span',{class:'stat'},'📨 '+rows.length+' طلب'),h('span',{class:'stat'},'⏳ '+pending+' قيد المراجعة')));
