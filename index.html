@@ -122,9 +122,9 @@ function deliveryTier(area){const a=norm(area);for(const [tier,list] of Object.e
 function wholesaleCount(){const ids=new Set(cats.filter(c=>norm(c.name).includes('جمله')).map(c=>c.id));return ids.size?ids.size&&Object.keys(cart).reduce((n,id)=>n+(ids.has(prod(id)?.category_id)?(+cart[id]||0):0),0):0}
 function deliveryBreakdown(area){const tier=deliveryTier(area),base=tier?DELIVERY_RATES[tier]:0,packs=wholesaleCount();return {tier,base,packs,extra:packs*10,total:base+packs*10}}
 const $=s=>document.querySelector(s),C=n=>(+(+n).toFixed(2)).toLocaleString('en');
-async function api(p,o={}){const hd={apikey:K,'Content-Type':'application/json'};const r=await fetch(U+p,{method:o.method||'GET',headers:hd,body:o.body?JSON.stringify(o.body):undefined});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}if(!r.ok){const e=new Error((j&&(j.message||j.msg||j.error_description))||r.status);e.status=r.status;throw e}return j}
+async function api(p,o={}){const hd={apikey:K,'Content-Type':'application/json'};const r=await fetch(U+p,{method:o.method||'GET',headers:hd,body:o.body?JSON.stringify(o.body):undefined});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}if(!r.ok){const parts=j?[j.message,j.details,j.hint,j.code].filter(Boolean):[t];const e=new Error(parts.join(' | ')||('HTTP '+r.status));e.status=r.status;e.details=j?.details;e.hint=j?.hint;e.code=j?.code;throw e}return j}
 function h(t,a,...k){const e=document.createElement(t);for(const x in a||{}){const v=a[x];if(x==='class')e.className=v;else if(x==='value')e.value=v;else if(x.startsWith('on'))e[x]=v;else if(v!==false&&v!=null)e.setAttribute(x,v)}for(const c of k.flat())if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(c));return e}
-function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3500)}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',12000)}
 let cats=[],prods=[],S={},cart={},info={},pay='cash',cur='all',q='',busy=false,cartStep=0;
 let pendingWebOrder=null;
 try{
@@ -310,7 +310,7 @@ h('div',{class:'note'},'🚚 المنطقة: '+(info.area||'')+' — التوص�
 w?h('a',{class:'go big',href:'https://wa.me/'+w+'?text='+encodeURIComponent(waMsg(no)),target:'_blank',rel:'noopener'},'إرسال تفاصيل الطلب على واتساب'):h('p',{class:'note'},'تم تسجيل الطلب، وهنتواصل معاك على رقم الموبايل اللي كتبته.'),
 w&&h('p',{style:'color:var(--mut);font-size:13px'},'طلبك اتسجل بالفعل. إرسال رسالة واتساب خطوة إضافية لتسهيل التواصل، ومش مطلوب تعيد الطلب.'),
 h('button',{class:'sec big',onclick:closeOv},'إغلاق')])}
-catch(e){busy=false;openCart();if(e.status&&e.status>=400&&e.status<500){pendingWebOrder=null;try{localStorage.removeItem('abn_pending_web_order')}catch(x){}toast('السيرفر رفض تسجيل الطلب. راجع البيانات وحاول مرة أخرى.')}else toast('الاتصال انقطع ومش قادرين نأكد هل الطلب اتسجل. أعد المحاولة بنفس البيانات؛ الموقع هيستخدم نفس معرّف الطلب لمنع التكرار.')}}
+catch(e){busy=false;openCart();if(e.status&&e.status>=400&&e.status<500){toast('رفض السيرفر ('+e.status+'): '+String(e.message||'سبب غير محدد').slice(0,420));const t=$('#toast');if(t)t.style.setProperty('--toast-debug','1')}else toast('الاتصال انقطع ومش قادرين نأكد هل الطلب اتسجل. لا تنشئ طلبًا جديدًا؛ أعد المحاولة بنفس البيانات فقط بعد التأكد من حالة الطلب.')}}
 (async()=>{try{[cats,prods]=await Promise.all([api('/rest/v1/categories?select=*&active=eq.true&order=sort.asc'),api('/rest/v1/products?select=*&price=gt.0&order=sort.asc,name.asc')]);
 try{(await api('/rest/v1/settings?select=*')).forEach(r=>S[r.key]=r.value)}catch(e){}
 if(!pendingWebOrder){Object.keys(cart).forEach(id=>{const p=prod(id);if(!p)delete cart[id];else if(cart[id]<minOf(p))cart[id]=minOf(p)});save()}
