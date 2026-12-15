@@ -210,7 +210,7 @@ function updateDeliveryPreview(){
  el.innerHTML=
   '<div class="delivery-preview-title">ملخص حساب الطلب</div>'+
   '<div class="delivery-preview-row"><span>إجمالي المنتجات</span><strong>'+C(sub)+' جنيه</strong></div>'+
-  (d.packs?'<div class="delivery-preview-row"><span>إضافة الجملة ('+d.packs+' عبوة/شيكارة)</span><strong>+'+C(d.extra)+' جنيه</strong></div>':'')+
+
   '<div class="delivery-preview-row"><span>إجمالي التوصيل</span><strong>'+C(d.total)+' جنيه</strong></div>'+
   '<div class="delivery-preview-total"><span>الإجمالي المطلوب عند التأكيد</span><strong>'+C(sub+d.total)+' جنيه</strong></div>';
 }
