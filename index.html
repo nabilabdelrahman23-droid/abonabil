@@ -87,6 +87,14 @@ footer{grid-column:1/-1;text-align:center;color:var(--mut);font-size:12px;paddin
 }
 @media(min-width:900px){header img{width:116px;height:116px}.bar{padding-top:18px}main{padding-left:18px;padding-right:18px}}
 
+
+.delivery-preview{margin:12px 0 16px;padding:14px;border:2px solid #c9a44c;border-radius:15px;background:#14501f;color:#fff;box-shadow:0 5px 16px rgba(20,80,31,.16);font-size:14px;line-height:1.6}
+.delivery-preview-title{font-size:16px;font-weight:800;color:#ffe8a6;margin-bottom:7px}
+.delivery-preview-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.2)}
+.delivery-preview-row strong{white-space:nowrap;color:#fff;font-weight:800}
+.delivery-preview-total{display:flex;flex-direction:column;gap:2px;margin-top:10px;padding:11px 12px;border-radius:11px;background:#fff1c9;color:#183d20;font-weight:800}
+.delivery-preview-total span{font-size:13px}
+.delivery-preview-total strong{font-size:24px;line-height:1.35;color:#14501f}
 .delivery-area-list{display:block;max-height:220px;overflow:auto;margin-top:7px;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 3px 12px #0000000d}
 .delivery-area-group{position:sticky;top:0;padding:9px 12px;background:#f2efdf;color:var(--g);font-weight:800;font-size:13px;z-index:1;text-align:right}
 .delivery-area-option{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border:0;border-bottom:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;text-align:right;cursor:pointer}
@@ -193,7 +201,20 @@ function drawChips(){$('#chips').replaceChildren(...[{id:'all',name:'الكل',i
 function drawBar(){const b=$('#cb'),n=ids().length;b.style.display=n?'block':'none';b.replaceChildren(h('button',{onclick:openCart},h('span',{},'🛒 عرض السلة ('+n+')'),h('span',{},C(total())+' ج.م')))}
 function ov(c,cls){$('#ov').replaceChildren(h('div',{class:'ov',onclick:e=>{if(e.target.className==='ov')closeOv()}},h('div',{class:'sheet '+(cls||'')},c)))}
 function closeOv(){$('#ov').replaceChildren()}
-function updateDeliveryPreview(){const el=$('#delivery-preview');if(!el)return;const d=deliveryBreakdown(info.area);if(!d.tier){el.textContent='اختار منطقة صحيحة من القائمة لعرض تكلفة التوصيل والإجمالي النهائي.';return}const sub=total();el.textContent='التوصيل الأساسي: '+C(d.base)+' جنيه'+(d.packs?' + '+d.packs+' عبوة/شيكارة جملة × 10 = '+C(d.extra)+' جنيه':'')+' — إجمالي التوصيل: '+C(d.total)+' جنيه. إجمالي المنتجات: '+C(sub)+' جنيه. الإجمالي شامل التوصيل: '+C(sub+d.total)+' جنيه.'}
+function updateDeliveryPreview(){
+ const el=$('#delivery-preview');if(!el)return;
+ const d=deliveryBreakdown(info.area);
+ if(!d.tier){el.className='delivery-preview';el.textContent='اختار منطقة صحيحة من القائمة لعرض تكلفة التوصيل والإجمالي النهائي.';return}
+ const sub=total();
+ el.className='delivery-preview';
+ el.innerHTML=
+  '<div class="delivery-preview-title">ملخص حساب الطلب</div>'+
+  '<div class="delivery-preview-row"><span>إجمالي المنتجات</span><strong>'+C(sub)+' جنيه</strong></div>'+
+  '<div class="delivery-preview-row"><span>التوصيل الأساسي</span><strong>'+C(d.base)+' جنيه</strong></div>'+
+  (d.packs?'<div class="delivery-preview-row"><span>إضافة الجملة ('+d.packs+' عبوة/شيكارة)</span><strong>+'+C(d.extra)+' جنيه</strong></div>':'')+
+  '<div class="delivery-preview-row"><span>إجمالي التوصيل</span><strong>'+C(d.total)+' جنيه</strong></div>'+
+  '<div class="delivery-preview-total"><span>الإجمالي المطلوب عند التأكيد</span><strong>'+C(sub+d.total)+' جنيه</strong></div>';
+}
 function renderDeliveryAreaOptions(query=''){const box=$('#delivery-area-list');if(!box)return;const q=norm(query);box.replaceChildren();for(const [tier,areas] of Object.entries(DELIVERY_AREAS)){const matches=areas.filter(a=>!q||norm(a).includes(q));if(!matches.length)continue;const rate=DELIVERY_RATES[tier];box.append(h('div',{class:'delivery-area-group'},(tier==='near'?'قريب — ':tier==='medium'?'متوسط — ':'بعيد — ')+rate+' جنيه'));for(const area of matches){const selected=norm(info.area)===norm(area);box.append(h('button',{type:'button',class:'delivery-area-option'+(selected?' selected':''),onclick:()=>{info.area=area;const input=$('#order-area');if(input)input.value=area;save();box.style.display='none';updateDeliveryPreview()}},area,h('span',{},rate+' جنيه')))}}if(!box.children.length)box.append(h('div',{class:'delivery-area-empty'},'مفيش منطقة مطابقة للبحث.'))}
 function openCart(){const l=ids();if(!l.length)return closeOv();
 const f=(k,lb,ta,opts={})=>h('label',{},lb,h(ta?'textarea':'input',{id:'order-'+k,type:opts.type||'text',inputmode:opts.inputmode||null,autocomplete:opts.autocomplete||null,placeholder:opts.placeholder||'',rows:ta?2:null,value:info[k]||'',readonly:pendingWebOrder?'readonly':null,oninput:e=>{info[k]=e.target.value;save()}}),opts.hint&&h('small',{class:'field-hint'},opts.hint));
@@ -215,7 +236,7 @@ if(cartStep===0){
  content=[h('div',{class:'note'},'📝 املأ البيانات التالية لتوصيل طلبك: اكتب اسمك بوضوح، ورقم تليفون يمكن التواصل معك عليه، والعنوان بالتفصيل (المنطقة والشارع ورقم العقار وأي علامة مميزة). الأرقام العربية والإنجليزية مقبولة.'),summary,
  f('name','الاسم بالكامل',false,{placeholder:'مثال: محمد أحمد'}),f('phone','رقم التليفون الأساسي',false,{type:'tel',inputmode:'tel',autocomplete:'tel',placeholder:'مثال: 01012345678 أو 0501234567',hint:'يُقبل رقم الموبايل المصري أو الأرضي بكود المحافظة. يمكنك كتابة الأرقام بالعربي أو الإنجليزي.'}),f('backupPhone','رقم تليفون إضافي (اختياري)',false,{type:'tel',inputmode:'tel',autocomplete:'tel-national',placeholder:'رقم بديل للتواصل عند الحاجة',hint:'يمكن تركه فارغًا. لو أدخلته، اكتب رقم موبايل أو أرضي صحيح.'}),
  h('label',{},'منطقة التوصيل — ابحث واختر من القائمة',h('input',{id:'order-area',type:'search',value:info.area||'',placeholder:'🔎 ابحث عن منطقتك داخل القائمة...',readonly:pendingWebOrder?'readonly':null,onfocus:()=>{const box=$('#delivery-area-list');if(box)box.style.display='block'},oninput:e=>{info.area=e.target.value;save();renderDeliveryAreaOptions(e.target.value);updateDeliveryPreview()}}),h('div',{id:'delivery-area-list',class:'delivery-area-list',style:pendingWebOrder?'display:none':''}),h('small',{class:'field-hint'},'كل المناطق ظاهرة في القائمة. اكتب للبحث أو اضغط على المنطقة لاختيارها.')),
- h('div',{id:'delivery-preview',class:'note'},'اختار منطقة التوصيل لعرض تكلفة التوصيل.'),
+ h('div',{id:'delivery-preview',class:'delivery-preview'},'اختار منطقة التوصيل لعرض تكلفة التوصيل.'),
  f('addr','العنوان بالتفصيل (الشارع ورقم العقار)',1,{placeholder:'اسم الشارع، رقم العقار، وأقرب علامة مميزة'}),f('notes','ملاحظات (اختياري)',1,{placeholder:'أي تفاصيل تساعدنا في الوصول إليك'}),
  h('b',{},'طريقة الدفع'),h('div',{class:'pay'},h('button',{class:pay==='cash'?'on':'',onclick:()=>{pay='cash';save();openCart()}},'💵 كاش عند الاستلام'),h('button',{class:pay==='instapay'?'on':'',onclick:()=>{pay='instapay';save();openCart()}},'📲 انستاباي')),
  pay==='instapay'&&h('div',{class:'note'},'حوّل المبلغ على انستاباي: ',h('b',{},S.instapay||'(هيتبعتلك على واتساب)'),S.instaName?' ('+S.instaName+')':'',' وابعت صورة التحويل على الواتساب.'),
