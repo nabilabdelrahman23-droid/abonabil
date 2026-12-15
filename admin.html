@@ -103,8 +103,8 @@ let S=null;try{S=JSON.parse(localStorage.getItem('sess')||'null')}catch(e){}
 const keep=s=>{S=s;try{s?localStorage.setItem('sess',JSON.stringify(s)):localStorage.removeItem('sess')}catch(e){}};
 async function tok(){if(!S)throw new Error('login');if(S.expires_at*1000<Date.now()+60000){try{keep(await raw('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:S.refresh_token}}))}catch(e){keep(null);location.reload()}}return S.access_token}
 async function A(p,o={}){o.token=await tok();return raw(p,o)}
-const ST={pending_delivery_fee:'جديد',awaiting_customer:'جاري التواصل مع العميل',confirmed:'تم التأكيد',preparing:'جاري التجهيز',delivered:'مكتمل',cancelled:'ملغي',out_for_delivery:'في الطريق (قديم)',rejected:'مرفوض (قديم)'};
-const ACTIVE_ST={pending_delivery_fee:'جديد',awaiting_customer:'جاري التواصل مع العميل',confirmed:'تم التأكيد',preparing:'جاري التجهيز',delivered:'مكتمل',cancelled:'ملغي'};
+const ST={pending_delivery_fee:'جديد',confirmed:'تم التأكيد',preparing:'جاري التجهيز',ready_for_delivery:'جاهز للتسليم',out_for_delivery:'خرج للتوصيل',delivered:'تم التسليم',delivery_failed:'تعذر التسليم',cancelled:'ملغي',awaiting_customer:'حالة قديمة',rejected:'حالة قديمة'};
+const ACTIVE_ST={pending_delivery_fee:'جديد',confirmed:'تم التأكيد',preparing:'جاري التجهيز',ready_for_delivery:'جاهز للتسليم',out_for_delivery:'خرج للتوصيل',delivered:'تم التسليم',delivery_failed:'تعذر التسليم',cancelled:'ملغي'};
 const NEW='pending_delivery_fee';
 const statusOpts=o=>{const x=Object.entries(ACTIVE_ST);if(!(o.status in ACTIVE_ST))x.unshift([o.status,ST[o.status]||o.status]);return x};
 const fq=(q,u)=>u==='كجم'&&q<1?C(Math.round(q*1000))+' جم':C(q)+' '+u;
