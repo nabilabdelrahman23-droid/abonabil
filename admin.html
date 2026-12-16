@@ -214,7 +214,7 @@ document.body.append(ov)}
 async function refreshNew(){try{const n=(await A('/rest/v1/orders?select=id&status=eq.'+NEW)).length;
 if(bnEl&&bnEl.isConnected)bnEl.replaceChildren(...(n?[h('div',{class:'banner'},h('span',{},'🔔 '+n+(n===1?' طلب جديد':' طلبات جديدة')),h('button',{class:'sec sm',style:'background:#fff',onclick:()=>{os=os===NEW?'':NEW;draw()}},os===NEW?'عرض كل الطلبات':'عرض الجديدة فقط'))]:[]));
 const tb=$('#tab_orders');if(tb){const o=tb.querySelector('.cnt');if(o)o.remove();if(n)tb.append(h('span',{class:'cnt'},String(n)))}
-if(lastNew!==null&&n>lastNew){beep();toast('🔔 وصل طلب جديد')}lastNew=n;
+if(lastNew!==null&&n>lastNew){beep();toast('🔔 وصل طلب جديد');if(tab==='orders'&&ordersView.reload&&window.scrollY<200&&!bulkSel.size&&!document.querySelector('#v details[open]')&&!(document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)))ordersView.reload()}lastNew=n;
 try{const [rq,rd]=await Promise.all([A('/rest/v1/order_change_requests?select=id&status=eq.pending'),A('/rest/v1/orders?select=id&status=eq.ready_for_delivery')]);setCnt('requests',rq.length);setCnt('delivery',rd.length)}catch(e){}
 document.title=(n?'('+n+') ':'')+'لوحة تحكم عطارة أبونبيل'}catch(e){}}
 const wa=p=>{p=(p||'').replace(/\D/g,'');return p.startsWith('0')?'20'+p.slice(1):p};
