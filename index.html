@@ -370,8 +370,8 @@ if(cached&&Array.isArray(cached.c)&&Array.isArray(cached.p)&&Date.now()-(+cached
  cats=cached.c;prods=cached.p;if(cached.s)Object.assign(S,cached.s);sig0=JSON.stringify([cats,prods,cached.s||{}]);
  try{drawChips();drawList();drawBar();shown=true}catch(e){shown=false}
 }
-try{[cats,prods]=await Promise.all([api('/rest/v1/categories?select=*&active=eq.true&order=sort.asc'),api('/rest/v1/products?select=*&price=gt.0&order=sort.asc,name.asc')]);
-try{(await api('/rest/v1/settings?select=*')).forEach(r=>S[r.key]=r.value)}catch(e){}
+try{let sets=null;[cats,prods,sets]=await Promise.all([api('/rest/v1/categories?select=*&active=eq.true&order=sort.asc'),api('/rest/v1/products?select=*&price=gt.0&order=sort.asc,name.asc'),api('/rest/v1/settings?select=*').catch(()=>null)]);
+try{(sets||[]).forEach(r=>S[r.key]=r.value)}catch(e){}
 try{localStorage.setItem(CK,JSON.stringify({t:Date.now(),c:cats,p:prods,s:S}))}catch(e){}
 if(!pendingWebOrder){Object.keys(cart).forEach(id=>{const p=prod(id);if(!p)delete cart[id];else if(cart[id]<minOf(p))cart[id]=minOf(p)});save()}
 if(!shown||JSON.stringify([cats,prods,S])!==sig0){drawChips();drawList()}
