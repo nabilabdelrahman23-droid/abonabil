@@ -486,7 +486,7 @@ if(val===0&&p.available){body.available=false;msg='تم مسح السعر وإي
 try{await A('/rest/v1/products?id=eq.'+p.id,{method:'PATCH',body});Object.assign(p,body);av.checked=!!p.available;toast(msg)}catch(e){toast(errMsg(e));price.value=hasP()?p.price:''}};
 av.onchange=async()=>{if(av.checked&&!hasP()){av.checked=false;return toast('حدد السعر أولًا')}
 try{await A('/rest/v1/products?id=eq.'+p.id,{method:'PATCH',body:{available:av.checked}});p.available=av.checked;toast(av.checked?'تم تفعيل المنتج':'تم إيقاف المنتج')}catch(e){av.checked=!!p.available;toast(errMsg(e))}};
-const infoTxt=()=>catName(p.category_id)+' • '+p.unit+(+p.min_qty>0?' • أقل كمية '+p.min_qty:'')+(+p.weight_kg>=25?' • ثقيل '+p.weight_kg+' كجم':''),info=h('div',{class:'mut'},infoTxt());
+const infoTxt=()=>catName(p.category_id)+' • '+p.unit+(+p.min_qty>0?' • أقل كمية '+p.min_qty:'')+(+p.weight_kg>0?' • وزن '+p.weight_kg+' كجم':''),info=h('div',{class:'mut'},infoTxt());
 const wt=h('input',{type:'number',inputmode:'decimal',min:'0',step:'any',placeholder:'الوزن',value:+p.weight_kg>0?p.weight_kg:'',style:'width:78px;margin:0'});
 wt.onchange=async()=>{const val=wt.value===''?0:+wt.value;if(!(val>=0)){toast('وزن غير صحيح');wt.value=+p.weight_kg>0?p.weight_kg:'';return}try{await A('/rest/v1/products?id=eq.'+p.id,{method:'PATCH',body:{weight_kg:val}});p.weight_kg=val;info.textContent=infoTxt();toast(val>=25?'تم حفظ الوزن (منتج ثقيل: تنطبق زيادة التوصيل)':'تم حفظ الوزن')}catch(e){toast(errMsg(e));wt.value=+p.weight_kg>0?p.weight_kg:''}};
 return h('div',{class:'card prow'},p.image_url?h('img',{class:'th2',src:p.image_url,alt:''}):h('div',{class:'th2 ph'},'📦'),
@@ -523,7 +523,7 @@ const dl=h('datalist',{id:'units'},['كجم','100 جم','شكارة','عبوة',
 const so=[[0.05,'0.05 (50 جم من الكيلو)'],[0.1,'0.1 (100 جم)'],[0.25,'¼ (ربع)'],[0.5,'½ (نصف)'],[1,'1 (وحدة كاملة)']];if(!so.some(([x])=>+x===+p.step))so.unshift([p.step,String(p.step)]);
 v.replaceChildren(h('div',{class:'card'},h('button',{class:'sec sm',onclick:backToList},'→ رجوع'),pic,f,h('div',{class:'row'},h('button',{class:'sec sm',onclick:()=>f.click()},'📷 '+(p.image_url?'تغيير الصورة':'إضافة صورة')),p.image_url&&h('button',{class:'sec sm danger',onclick:()=>{p.image_url=null;draw_()}},'حذف الصورة')),
 inp(p,'name','اسم المنتج'),sel(p,'category_id','القسم',cats.map(c=>[c.id,c.name])),inp(p,'price','السعر (ج.م) لكل وحدة بيع','number'),h('label',{},'وحدة البيع (اختار أو اكتب)',ui,dl),
-sel(p,'step','أقل زيادة في الكمية',so,1),inp(p,'min_qty','أقل كمية للطلب (0 = نفس أقل زيادة)','number'),inp(p,'weight_kg','وزن الوحدة بالكيلو (25 أو أكتر = تنطبق زيادة التوصيل من ثاني وحدة. اتركه 0 لو مش ثقيل)','number'),inp(p,'sort','ترتيب المنتج داخل القسم (الأقل يظهر أولًا)','number'),inp(p,'description','وصف قصير (اختياري)'),sel(p,'available','الحالة',[['true','متاح'],['false','غير متاح']]),
+sel(p,'step','أقل زيادة في الكمية',so,1),inp(p,'min_qty','أقل كمية للطلب (0 = نفس أقل زيادة)','number'),inp(p,'weight_kg','وزن الوحدة بالكيلو (بيتجمع مع باقي منتجات قسم الجملة لحساب زيادة التوصيل. اتركه 0 لو المنتج مش في الجملة)','number'),inp(p,'sort','ترتيب المنتج داخل القسم (الأقل يظهر أولًا)','number'),inp(p,'description','وصف قصير (اختياري)'),sel(p,'available','الحالة',[['true','متاح'],['false','غير متاح']]),
 h('div',{class:'row'},h('button',{class:'go',onclick:async()=>{
 const price=+p.price||0,step=+p.step||1,mn=+p.min_qty||0;
 if(!(p.name||'').trim())return toast('اكتب اسم المنتج');if(price<0)return toast('سعر غير صحيح');
