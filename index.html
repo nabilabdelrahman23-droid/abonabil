@@ -63,6 +63,8 @@ h2{grid-column:1/-1;color:var(--g);border-bottom:2px solid var(--gold-soft);padd
 label{display:block;margin:10px 0;font-size:13px;font-weight:700;color:var(--mut)}
 label input,label textarea{display:block;width:100%;margin-top:4px;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--ink);font:inherit;outline:none}
 label input:focus,label textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,164,76,.13)}
+.field-err{border-color:#c0392b!important;background:#fff6f5!important;box-shadow:0 0 0 3px rgba(192,57,43,.12)!important}
+.field-error-msg{display:block;margin-top:5px;color:#b3261e;font-size:12px;font-weight:700;line-height:1.6}
 .field-hint{display:block;margin-top:5px;color:var(--mut);font-size:11px;font-weight:400;line-height:1.6}
 .pay{display:flex;gap:8px;margin:10px 0}
 .pay button{flex:1;padding:10px 7px;border-radius:11px;border:1px solid var(--g);background:var(--card);color:var(--g);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
@@ -193,7 +195,7 @@ async function openChangeRequest(){
    const ph=h('input',{id:'cr-phone',type:'tel',inputmode:'tel',placeholder:'رقم الموبايل المسجل في الطلب'});
    body.push(h('div',{class:'note'},'اكتب رقم الطلب ورقم الهاتف المسجل عليه. تقدر تطلب التعديل أو الإلغاء طالما الطلب لم يبدأ تجهيزه.'),
     h('label',{},'رقم الطلب',no),h('label',{},'رقم الهاتف',ph),
-    h('button',{class:'go big',onclick:async()=>{orderNo=no.value.trim();phone=ph.value.trim();if(!orderNo||!/^\d+$/.test(orderNo)||!validEgyptPhone(phone))return toast('راجع رقم الطلب ورقم الهاتف');try{const r=await api('/functions/v1/super-handler',{method:'POST',body:{action:'lookup',orderNo:Number(orderNo),phone:normalizePhone(phone)}});order=r.data;items=(order.items||[]).map(x=>({...x,qty:+x.qty}));root()}catch(e){toast(errMsg(e))}}},'عرض الطلب'));
+    h('button',{class:'go big',onclick:async()=>{orderNo=no.value.trim();phone=ph.value.trim();if(!orderNo||!/^\d+$/.test(orderNo)||!validEgyptPhone(phone)){const er=[];if(!orderNo||!/^[0-9]+$/.test(orderNo))er.push(['cr-no','اكتب رقم الطلب (أرقام فقط).']);if(!validEgyptPhone(phone))er.push(['cr-phone','رقم الموبايل غير صحيح. اكتب الرقم المسجل في الطلب.']);return showFieldErrors(er)}try{const r=await api('/functions/v1/super-handler',{method:'POST',body:{action:'lookup',orderNo:Number(orderNo),phone:normalizePhone(phone)}});order=r.data;items=(order.items||[]).map(x=>({...x,qty:+x.qty}));root()}catch(e){toast(errMsg(e))}}},'عرض الطلب'));
   }else{
    body.push(h('div',{class:'note'},'طلب رقم #'+order.order_no+' — '+(order.customer_name||'')+' — الإجمالي الحالي '+C(order.total)+' ج.م'));
    body.push(h('div',{class:'pay'},h('button',{class:requestType==='edit'?'on':'',onclick:()=>{requestType='edit';root()}},'✏️ تعديل المنتجات'),h('button',{class:requestType==='cancel'?'on':'',onclick:()=>{requestType='cancel';root()}},'🗑️ طلب إلغاء')));
@@ -222,7 +224,9 @@ async function openChangeRequest(){
 }
 function normalizePhone(value){let s=String(value||'').trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\s().-]/g,'');if(s.startsWith('+20'))s='0'+s.slice(3);else if(s.startsWith('0020'))s='0'+s.slice(4);return s}
 function validEgyptPhone(value){const n=normalizePhone(value);return /^01[0125]\d{8}$/.test(n)||/^0(?:2\d{7,8}|[3-9]\d{8,9})$/.test(n)}
-function showFieldError(message,id){toast(message);const el=document.getElementById(id);if(el){el.focus();el.scrollIntoView({behavior:'smooth',block:'center'})}}
+function clearFieldError(id){const el=document.getElementById(id);if(!el)return;el.classList.remove('field-err');const n=el.nextElementSibling;if(n&&n.classList.contains('field-error-msg'))n.remove()}
+function showFieldErrors(list){document.querySelectorAll('.field-error-msg').forEach(n=>n.remove());document.querySelectorAll('.field-err').forEach(n=>n.classList.remove('field-err'));if(!list||!list.length)return;let first=null;for(const [id,msg] of list){const el=document.getElementById(id);if(!el)continue;el.classList.add('field-err');el.after(h('small',{class:'field-error-msg'},msg));el.addEventListener('input',()=>clearFieldError(id),{once:true});if(!first)first=el}toast(list.length>1?'فيه '+list.length+' خانات محتاجة تصحيح، معلّمة بالأحمر.':'راجع الخانة المعلّمة بالأحمر.');if(first){first.focus();first.scrollIntoView({behavior:'smooth',block:'center'})}}
+function showFieldError(message,id){showFieldErrors([[id,message]])}
 function drawList(){const L=$('#list'),t=norm(q);L.replaceChildren();cats.filter(c=>cur==='all'||c.id===cur).forEach(c=>{const ps=prods.filter(p=>p.category_id===c.id&&(!t||norm(p.name+' '+(p.description||'')).includes(t)));if(ps.length)L.append(h('h2',{},(c.icon+' '+c.name).trim()),...ps.map(card))});if(!L.children.length)L.append(h('p',{class:'empty'},t?'مفيش منتج مطابق للبحث. جرّب كلمة تانية.':'لا توجد منتجات'))}
 function drawChips(){$('#chips').replaceChildren(...[{id:'all',name:'الكل',icon:''}].concat(cats).map(x=>h('button',{class:'chip'+(cur===x.id?' on':''),onclick:()=>{cur=x.id;drawChips();drawList()}},((x.icon||'')+' '+x.name).trim())))}
 function drawBar(){const b=$('#cb'),n=ids().length;b.style.display=n?'block':'none';b.replaceChildren(h('button',{onclick:openCart},h('span',{},'🛒 عرض السلة ('+n+')'),h('span',{},C(total())+' ج.م')))}
@@ -240,7 +244,7 @@ function updateDeliveryPreview(){
   '<div class="os-row"><span>إجمالي التوصيل</span><strong>'+C(d.total)+' جنيه</strong></div>'+
   '<div class="os-total"><span>الإجمالي المطلوب عند التأكيد</span><strong>'+C(sub+d.total)+' جنيه</strong></div>';
 }
-function renderDeliveryAreaOptions(query=''){const box=$('#delivery-area-list');if(!box)return;const q=norm(query);box.replaceChildren();for(const [tier,areas] of Object.entries(DELIVERY_AREAS)){const matches=areas.filter(a=>!q||norm(a).includes(q));if(!matches.length)continue;const rate=DELIVERY_RATES[tier];box.append(h('div',{class:'delivery-area-group'},(tier==='near'?'قريب — ':tier==='medium'?'متوسط — ':'بعيد — ')+rate+' جنيه'));for(const area of matches){const selected=norm(info.area)===norm(area);box.append(h('button',{type:'button',class:'delivery-area-option'+(selected?' selected':''),onclick:()=>{info.area=area;const input=$('#order-area');if(input)input.value=area;save();box.style.display='none';updateDeliveryPreview()}},area,h('span',{},rate+' جنيه')))}}if(!box.children.length)box.append(h('div',{class:'delivery-area-empty'},'مفيش منطقة مطابقة للبحث.'))}
+function renderDeliveryAreaOptions(query=''){const box=$('#delivery-area-list');if(!box)return;const q=norm(query);box.replaceChildren();for(const [tier,areas] of Object.entries(DELIVERY_AREAS)){const matches=areas.filter(a=>!q||norm(a).includes(q));if(!matches.length)continue;const rate=DELIVERY_RATES[tier];box.append(h('div',{class:'delivery-area-group'},(tier==='near'?'قريب — ':tier==='medium'?'متوسط — ':'بعيد — ')+rate+' جنيه'));for(const area of matches){const selected=norm(info.area)===norm(area);box.append(h('button',{type:'button',class:'delivery-area-option'+(selected?' selected':''),onclick:()=>{info.area=area;const input=$('#order-area');if(input)input.value=area;save();clearFieldError('order-area');box.style.display='none';updateDeliveryPreview()}},area,h('span',{},rate+' جنيه')))}}if(!box.children.length)box.append(h('div',{class:'delivery-area-empty'},'مفيش منطقة مطابقة للبحث.'))}
 function openCart(){const l=ids();if(!l.length)return closeOv();
 const f=(k,lb,ta,opts={})=>h('label',{},lb,h(ta?'textarea':'input',{id:'order-'+k,type:opts.type||'text',inputmode:opts.inputmode||null,autocomplete:opts.autocomplete||null,placeholder:opts.placeholder||'',rows:ta?2:null,value:info[k]||'',readonly:pendingWebOrder?'readonly':null,oninput:e=>{info[k]=e.target.value;save()}}),opts.hint&&h('small',{class:'field-hint'},opts.hint));
 const progress=h('div',{style:'display:flex;gap:7px;margin:0 0 14px'},
@@ -297,11 +301,13 @@ function buildWebOrderPayload(){
 }
 async function submit(){if(busy)return;
 const customerName=(info.name||'').trim();
-if(customerName.length<2)return showFieldError('من فضلك اكتب الاسم بشكل صحيح (اسم لا يقل عن حرفين).','order-name');
-if(!validEgyptPhone(info.phone))return showFieldError('رقم التليفون الأساسي غير صحيح. أدخل 11 رقم موبايل مصري يبدأ بـ 010 أو 011 أو 012 أو 015، أو رقم أرضي بكود المحافظة مثل 0501234567.','order-phone');
-if((info.backupPhone||'').trim()&&!validEgyptPhone(info.backupPhone))return showFieldError('رقم التليفون الإضافي غير صحيح. اتركه فارغًا أو أدخل رقم موبايل أو أرضي صحيح.','order-backupPhone');
-if(!pendingWebOrder&&!deliveryTier(info.area))return showFieldError('من فضلك اختار منطقة صحيحة من قائمة البحث.','order-area');
-if((info.addr||'').trim().length<5)return showFieldError('العنوان غير مكتمل. اكتب الشارع ورقم العقار أو علامة مميزة (5 أحرف على الأقل).','order-addr');
+const errs=[];
+if(customerName.length<2)errs.push(['order-name','اكتب الاسم بشكل صحيح (حرفين على الأقل).']);
+if(!validEgyptPhone(info.phone))errs.push(['order-phone','رقم التليفون غير صحيح. أدخل موبايل مصري من 11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015، أو رقم أرضي بكود المحافظة.']);
+if((info.backupPhone||'').trim()&&!validEgyptPhone(info.backupPhone))errs.push(['order-backupPhone','الرقم الإضافي غير صحيح. اتركه فارغًا أو أدخل رقم موبايل أو أرضي صحيح.']);
+if(!pendingWebOrder&&!deliveryTier(info.area))errs.push(['order-area','اختار منطقتك من القائمة (اكتب للبحث ثم اضغط على المنطقة).']);
+if((info.addr||'').trim().length<5)errs.push(['order-addr','العنوان غير مكتمل. اكتب الشارع ورقم العقار أو علامة مميزة (5 أحرف على الأقل).']);
+if(errs.length)return showFieldErrors(errs);
 busy=true;openCart();
 if(!pendingWebOrder){try{if(!await validateCartFresh()){busy=false;openCart();return}}catch(e){busy=false;openCart();toast('مش قادرين نراجع الأسعار والتوافر دلوقتي. جرّب بعد شوية.');return}}
 let orderPayload;
