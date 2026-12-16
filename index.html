@@ -147,9 +147,11 @@ const DELIVERY_AREAS={
 };
 const DELIVERY_RATES={near:30,medium:40,far:40};
 function deliveryTier(area){const a=norm(area);for(const [tier,list] of Object.entries(DELIVERY_AREAS))if(list.some(x=>norm(x)===a))return tier;return null}
-function heavyWeight(){return Object.keys(cart).reduce((n,id)=>{const p=prod(id);return n+(p&&+p.weight_kg>=25?(+cart[id]||0)*(+p.weight_kg):0)},0)}
-function deliveryBreakdown(area){const tier=deliveryTier(area),base=tier?DELIVERY_RATES[tier]:0,kg=Math.round(heavyWeight()*1000)/1000,packs=Math.max(Math.ceil(kg/25)-1,0),extra=packs*10;return {tier,base,kg,packs,extra,total:base+extra}}
-const $=s=>document.querySelector(s),C=n=>(+(+n).toFixed(2)).toLocaleString('en');
+function wholesaleCatIds(){return new Set((typeof cats!=='undefined'&&cats?cats:[]).filter(c=>/جمل[ةه]/.test(c.name||'')).map(c=>c.id))}
+function unitKg(p){const w=+p.weight_kg;if(w>0)return w;return /كجم|كيلو|kg/i.test(p.unit||'')?1:0}
+function heavyWeight(){const ws=wholesaleCatIds();return Object.keys(cart).reduce((n,id)=>{const p=prod(id);return n+(p&&ws.has(p.category_id)?(+cart[id]||0)*unitKg(p):0)},0)}
+function wholesalePacks(kg){const rest=Math.max(kg-25,0);return Math.floor((rest+10)/25)}
+function deliveryBreakdown(area){const tier=deliveryTier(area),base=tier?DELIVERY_RATES[tier]:0,kg=Math.round(heavyWeight()*1000)/1000,packs=wholesalePacks(kg),extra=packs*10;return {tier,base,kg,packs,extra,total:base+extra}} const $=s=>document.querySelector(s),C=n=>(+(+n).toFixed(2)).toLocaleString('en');
 async function api(p,o={}){const hd={apikey:K,'Content-Type':'application/json'};const r=await fetch(U+p,{method:o.method||'GET',headers:hd,body:o.body?JSON.stringify(o.body):undefined});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}if(!r.ok){const e=new Error((j&&(j.message||j.msg||j.error_description))||r.status);e.status=r.status;throw e}return j}
 function h(t,a,...k){const e=document.createElement(t);for(const x in a||{}){const v=a[x];if(x==='class')e.className=v;else if(x==='value')e.value=v;else if(x.startsWith('on'))e[x]=v;else if(v!==false&&v!=null)e.setAttribute(x,v)}for(const c of k.flat())if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(c));return e}
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',Math.max(3500,String(m).length*70))}
