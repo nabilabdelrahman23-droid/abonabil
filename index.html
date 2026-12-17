@@ -268,6 +268,7 @@ function updateDeliveryPreview(){
 }
 function renderDeliveryAreaOptions(query=''){const box=$('#delivery-area-list');if(!box)return;const q=norm(query);box.replaceChildren();const all=Object.entries(DELIVERY_AREAS).flatMap(([tier,areas])=>areas.map(area=>({area,tier}))).sort((x,y)=>x.area.localeCompare(y.area,'ar'));for(const {area,tier} of all){if(q&&!norm(area).includes(q))continue;const selected=norm(info.area)===norm(area);box.append(h('button',{type:'button',class:'delivery-area-option'+(selected?' selected':''),onclick:()=>{info.area=area;const input=$('#order-area');if(input)input.value=area;clearFieldError('order-area');save();box.style.display='none';updateDeliveryPreview()}},area,h('span',{},DELIVERY_RATES[tier]+' جنيه')))}if(!box.children.length)box.append(h('div',{class:'delivery-area-empty'},'مفيش منطقة مطابقة للبحث.'))}
 function openCart(){const l=ids();if(!l.length)return closeOv();
+const _sc=document.querySelector('.sheet.cart'),_y=(_sc&&openCart.step===cartStep)?_sc.scrollTop:0;openCart.step=cartStep;
 const f=(k,lb,ta,opts={})=>h('label',{},lb,h(ta?'textarea':'input',{id:'order-'+k,type:opts.type||'text',inputmode:opts.inputmode||null,autocomplete:opts.autocomplete||null,placeholder:opts.placeholder||'',rows:ta?2:null,value:info[k]||'',readonly:pendingWebOrder?'readonly':null,oninput:e=>{info[k]=e.target.value;save()}}),opts.hint&&h('small',{class:'field-hint'},opts.hint));
 const progress=h('div',{style:'display:flex;gap:7px;margin:0 0 14px'},
  h('div',{style:'flex:1;height:5px;border-radius:8px;background:var(--g)'}),
@@ -289,13 +290,15 @@ if(cartStep===0){
  h('label',{},'منطقة التوصيل — ابحث واختر من القائمة',h('input',{id:'order-area',type:'search',value:info.area||'',placeholder:'🔎 ابحث عن منطقتك داخل القائمة...',readonly:pendingWebOrder?'readonly':null,onfocus:()=>{const box=$('#delivery-area-list');if(box)box.style.display='block'},oninput:e=>{info.area=e.target.value;save();renderDeliveryAreaOptions(e.target.value);updateDeliveryPreview()}}),h('div',{id:'delivery-area-list',class:'delivery-area-list',style:pendingWebOrder?'display:none':''}),h('small',{class:'field-hint'},'كل المناطق ظاهرة في القائمة. اكتب للبحث أو اضغط على المنطقة لاختيارها.')),
  h('div',{id:'delivery-preview',class:'delivery-preview'},'اختار منطقة التوصيل لعرض تكلفة التوصيل.'),
  f('addr','العنوان بالتفصيل (الشارع ورقم العقار)',1,{placeholder:'اسم الشارع، رقم العقار، وأقرب علامة مميزة'}),f('notes','ملاحظات (اختياري)',1,{placeholder:'أي تفاصيل تساعدنا في الوصول إليك'}),
- h('b',{},'طريقة الدفع'),h('div',{class:'pay'},h('button',{class:pay==='cash'?'on':'',onclick:()=>{pay='cash';save();openCart()}},'💵 كاش عند الاستلام'),h('button',{class:pay==='instapay'?'on':'',onclick:()=>{pay='instapay';save();openCart()}},'📲 انستاباي')),
- pay==='instapay'&&h('div',{class:'note'},'حوّل المبلغ على انستاباي: ',h('b',{},S.instapay||'(هيتبعتلك على واتساب)'),S.instaName?' ('+S.instaName+')':'',' وابعت صورة التحويل على الواتساب.'),
+ h('b',{},'طريقة الدفع'),(()=>{const pn=h('div'),bc=h('button',{},'💵 كاش عند الاستلام'),bi=h('button',{},'📲 انستاباي');
+   const paint=()=>{bc.className=pay==='cash'?'on':'';bi.className=pay==='instapay'?'on':'';pn.replaceChildren(...(pay==='instapay'?[h('div',{class:'note'},'حوّل المبلغ على انستاباي: ',h('b',{},S.instapay||'(هيتبعتلك على واتساب)'),S.instaName?' ('+S.instaName+')':'',' وابعت صورة التحويل على الواتساب.')]:[]))};
+   bc.onclick=()=>{pay='cash';save();paint()};bi.onclick=()=>{pay='instapay';save();paint()};paint();
+   return h('div',{},h('div',{class:'pay'},bc,bi),pn)})(),
  h('button',{class:'go big',onclick:submit},busy?'جاري الإرسال...':'تأكيد وإرسال الطلب'),
  h('button',{class:'sec big',onclick:()=>{cartStep=0;openCart()}},'→ رجوع لمراجعة المنتجات'),
  h('button',{class:'sec big',onclick:closeOv},'متابعة التسوق')];
 }
-ov([h('h3',{},'🛒 سلتك'),progress,stepTitle,...content],'cart');if(cartStep===1){renderDeliveryAreaOptions(info.area||'');updateDeliveryPreview()}}
+ov([h('h3',{},'🛒 سلتك'),progress,stepTitle,...content],'cart');if(_y){const n=document.querySelector('.sheet.cart');if(n)n.scrollTop=_y}if(cartStep===1){renderDeliveryAreaOptions(info.area||'');updateDeliveryPreview()}}
 function waMsg(no){const L=['🌿 عطارة أبو نبيل','طلب رقم #'+no,'الاسم: '+info.name,'الموبايل: '+info.phone,...(info.backupPhone?['رقم إضافي: '+info.backupPhone]:[]),'المنطقة: '+(info.area||'—'),'العنوان: '+info.addr,'','الطلب:'];
 (waMsg.items||[]).forEach(i=>L.push('• '+i.name+' × '+fq(i.qty,i.unit)+' = '+C(i.line)+' ج.م'));
 const d=waMsg.delivery||deliveryBreakdown(info.area);L.push('','إجمالي المنتجات: '+C(waMsg.sub)+' ج.م','التوصيل: '+C(d.base)+' ج.م'+(d.extra?' + زيادة منتجات الجملة '+C(d.extra)+' ج.م':''),'إجمالي التوصيل: '+C(d.total)+' ج.م','الدفع: '+(pay==='cash'?'كاش عند الاستلام':'انستاباي (هبعت صورة التحويل)'));if(info.notes)L.push('ملاحظات: '+info.notes);return L.join('\n')}

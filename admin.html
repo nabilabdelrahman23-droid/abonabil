@@ -153,13 +153,16 @@ const fq=(q,u)=>u==='كجم'&&q<1?C(Math.round(q*1000))+' جم':C(q)+' '+u;
 const PAY={cash:'كاش عند الاستلام',instapay:'انستاباي'};
 function inp(o,k,l,type){const i=h('input',{type:type||'text',value:o[k]??''});i.oninput=()=>{o[k]=type==='number'?(i.value===''?null:+i.value):i.value};return h('label',{},l,i)}
 function sel(o,k,l,opts,num){const s=h('select',{},opts.map(([v,t])=>h('option',{value:v,selected:String(o[k])===String(v)?'':null},t)));s.onchange=()=>{o[k]=num?+s.value:s.value==='true'?true:s.value==='false'?false:s.value};return h('label',{},l,s)}
-let tab='orders',cats=[],oq='',os='',pc='all',bnEl=null,psy=0,prodsCache=null;
+let SET={},tab='orders',cats=[],oq='',os='',pc='all',bnEl=null,psy=0,prodsCache=null;
 /* ---- login ---- */
 function loginView(){$('#out').style.display='none';const o={email:'',password:''},m=h('p',{class:'mut'});
 $('#app').replaceChildren(h('div',{class:'card'},h('h3',{},'تسجيل دخول المشرف'),inp(o,'email','الإيميل','email'),inp(o,'password','الباسورد','password'),m,
 h('button',{class:'go',style:'width:100%',onclick:async()=>{try{keep(await raw('/auth/v1/token?grant_type=password',{method:'POST',body:o}));start()}catch(e){m.textContent='بيانات الدخول غير صحيحة'}}},'دخول')))}
 async function start(){try{const a=await A('/rest/v1/admins?select=user_id');if(!a||!a.length){keep(null);loginView();return toast('الحساب ده مش مشرف')}}catch(e){keep(null);return loginView()}
-$('#out').style.display='';$('#out').onclick=()=>{keep(null);loginView()};cats=await A('/rest/v1/categories?select=*&order=sort.asc');draw();updBest(false);if(!window.__poll)window.__poll=setInterval(()=>{if(S&&!document.hidden)refreshNew()},45000)}
+$('#out').style.display='';$('#out').onclick=()=>{keep(null);loginView()};cats=await A('/rest/v1/categories?select=*&order=sort.asc');draw();loadSet();updBest(false);if(!window.__poll)window.__poll=setInterval(()=>{if(S&&!document.hidden)refreshNew()},45000)}
+const payMap=new Map(),isCash=n=>payMap.get(n)!=='instapay';
+async function loadPayMap(nos){const miss=[...new Set(nos)].filter(n=>n!=null&&!payMap.has(n));if(!miss.length)return;try{const r=await A('/rest/v1/orders?select=order_no,payment_method&order_no=in.('+miss.join(',')+')&limit=1000');r.forEach(x=>payMap.set(x.order_no,x.payment_method))}catch(e){}}
+async function loadSet(){try{(await A('/rest/v1/settings?select=*')).forEach(r=>SET[r.key]=r.value)}catch(e){}}
 async function updBest(force){try{const k='abn_best_t',last=+localStorage.getItem(k)||0;if(!force&&Date.now()-last<12*3600e3)return;
  const since=new Date(Date.now()-60*86400e3).toISOString(),rows=await A('/rest/v1/order_items?select=product_id,orders!inner(status,created_at)&orders.created_at=gte.'+since+'&orders.status=neq.cancelled&limit=10000'),m={};
  rows.forEach(r=>{if(r.product_id)m[r.product_id]=(m[r.product_id]||0)+1});
@@ -258,7 +261,7 @@ function zoneOf(area){for(const k in ZONE_AREAS)if(ZONE_AREAS[k].includes(area))
 function openSheet(title,...kids){const close=()=>ov.remove();const ov=h('div',{class:'ovl',onclick:e=>{if(e.target===ov)close()}},h('div',{class:'sheet2'},h('div',{class:'row',style:'justify-content:space-between;align-items:center;margin-bottom:8px'},h('b',{},title),h('button',{class:'sec sm',onclick:close},'إغلاق ✕')),...kids));document.body.append(ov);return {close,ov}}
 const NEXT={pending_delivery_fee:['confirmed','✅ تأكيد الطلب'],confirmed:['preparing','📦 بدء التجهيز'],preparing:['ready_for_delivery','✔️ جاهز للتسليم']};
 function waMsgFor(o){const s=orderDelivery(o),g=C(s?s.grand:o.total),no=o.order_no,hd='أهلاً '+(o.customer_name||'')+' 🌿\nعطارة أبونبيل: ';
- const pay=o.payment_method==='cash'?'المطلوب عند الاستلام: '+g+' جنيه.':(o.payment_received?'التحويل وصلنا، شكرًا لك.':'برجاء تحويل '+g+' جنيه على انستاباي وإرسال صورة التحويل.');
+ const pay=o.payment_method==='cash'?'المطلوب عند الاستلام: '+g+' جنيه.':(o.payment_received?'التحويل وصلنا، شكرًا لك.':'برجاء تحويل '+g+' جنيه على انستاباي'+(SET.instapay?': '+SET.instapay+(SET.instaName?' (باسم '+SET.instaName+')':''):'')+' وإرسال صورة التحويل.');
  const m={pending_delivery_fee:'وصلنا طلبك رقم #'+no+'. '+pay,confirmed:'تم تأكيد طلبك رقم #'+no+' وجاري تجهيزه. '+pay,preparing:'طلبك رقم #'+no+' جاري تجهيزه الآن.',ready_for_delivery:'طلبك رقم #'+no+' جاهز وهيتم تسليمه للمندوب.',out_for_delivery:'طلبك رقم #'+no+' خرج للتوصيل مع المندوب. '+pay,delivered:'تم تسليم طلبك رقم #'+no+'. شكرًا لثقتك بنا 🌿',delivery_failed:'للأسف تعذر تسليم طلبك رقم #'+no+'، برجاء التواصل معنا لتحديد موعد جديد.',cancelled:'تم إلغاء طلبك رقم #'+no+'.'};
  return hd+(m[o.status]||'بخصوص طلبك رقم #'+no)}
 async function refreshCard(el,no){try{const r=await A('/rest/v1/orders?select=*,order_items(*)&order_no=eq.'+no);bulkSel.delete(no);if(!r.length||(os&&r[0].status!==os)){el.remove()}else{const open=el.open,nc=orderCard(r[0]);nc.open=open;el.replaceWith(nc)}updBulk();refreshNew()}catch(e){toast(errMsg(e))}}
@@ -597,8 +600,9 @@ const rpcCall=(name,args)=>A('/rest/v1/rpc/'+name,{method:'POST',body:args||{}})
 async function fetchAgents(){
  const [list,tr]=await Promise.all([rpcCall('admin_list_delivery_agents',{}),rpcCall('admin_list_delivery_trips',{p_only_open:true}).catch(()=>({trips:[]}))]);
  const load=new Map();
+ await loadPayMap(((tr&&tr.trips)||[]).flatMap(t=>(t.orders||[]).map(o=>o.order_no)));
  for(const t of (tr&&tr.trips)||[]){const k=t.agent_id||t.agent_name,x=load.get(k)||{orders:0,amount:0};
-  for(const o of t.orders||[])if(o.delivery_result==='pending'){x.orders++;x.amount+=+o.product_amount||0}
+  for(const o of t.orders||[])if(o.delivery_result==='pending'){x.orders++;if(isCash(o.order_no))x.amount+=+o.product_amount||0}
   load.set(k,x)}
  return (list||[]).map(a=>({...a,load:load.get(a.id)||load.get(a.name)||{orders:0,amount:0}}));
 }
@@ -623,7 +627,7 @@ async function dispatchOrders(objs,opt={}){
  const sh=openSheet('🚚 إخراج مع مندوب',body);
  const mo=new MutationObserver(()=>{if(!sh.ov.isConnected){mo.disconnect();if(!ok)cancel()}});mo.observe(document.body,{childList:true});
  let agents;try{agents=await fetchAgents()}catch(e){body.replaceChildren(h('p',{},'تعذر تحميل المندوبين: '+errMsg(e)));return}
- const sum=objs.reduce((s,o)=>s+(+o.subtotal||0),0);
+ const sum=objs.filter(o=>o.payment_method!=='instapay').reduce((s,o)=>s+(+o.subtotal||0),0);
  const lines=objs.map(o=>h('div',{class:'line'},'#'+o.order_no+' — '+(o.customer_name||'')+' • '+C(o.subtotal)+' ج.م'+(o.payment_method==='instapay'?' • انستاباي'+(o.payment_received?' ✅ (مدفوع)':''):' • كاش')));
  const confirm_=h('button',{class:'go',style:'width:100%;margin-top:12px',disabled:true},'اختار المندوب الأول');
  let picked=null;
@@ -634,7 +638,7 @@ async function dispatchOrders(objs,opt={}){
    ok=true;toast('تم إخراج '+(r&&r.orders_count||objs.length)+' طلب مع '+picked.name+' وتسجيلهم في التحصيل');sh.close();opt.onDone&&opt.onDone(r)}
   catch(e){toast('تعذر الإخراج: '+errMsg(e));confirm_.disabled=false}};
  body.replaceChildren(
-  h('div',{class:'note',style:'margin-bottom:10px'},'عدد الطلبات: '+objs.length+' • قيمة المنتجات: '+C(sum)+' ج.م'),
+  h('div',{class:'note',style:'margin-bottom:10px'},'عدد الطلبات: '+objs.length+' • المطلوب تحصيله كاش: '+C(sum)+' ج.م'),
   h('details',{},h('summary',{style:'cursor:pointer;font-weight:700'},'عرض الطلبات'),...lines),
   h('h4',{style:'margin:12px 0 6px'},'اختار المندوب'),chips.el,
   h('p',{class:'help'},'بعد التأكيد الطلبات بتتحول لـ "خرج للتوصيل" وتتسجل في حساب تحصيل المندوب. تأكيد التسليم والتحصيل أو المرتجع بيتم من تبويب "المندوبين".'),
@@ -658,8 +662,8 @@ async function deliveryView(){
   catch(e){toast('تعذر إنشاء الرحلة: '+errMsg(e))}finally{updCreate()}
  }},'اختار الطلبات والمندوب');
  function updCreate(){
-  const sum=ready.filter(o=>selectedOrders.has(o.order_no)).reduce((s,o)=>s+(+o.subtotal||0),0),ag=agents.find(a=>a.id===selectedAgent);
-  selectedCount.textContent='المحدد: '+selectedOrders.size+(selectedOrders.size?' • '+money(sum):'');
+  const sum=ready.filter(o=>selectedOrders.has(o.order_no)&&o.payment_method!=='instapay').reduce((s,o)=>s+(+o.subtotal||0),0),ag=agents.find(a=>a.id===selectedAgent);
+  selectedCount.textContent='المحدد: '+selectedOrders.size+(selectedOrders.size?' • كاش '+money(sum):'');
   createBtn.disabled=!(ag&&selectedOrders.size);
   createBtn.textContent=!selectedOrders.size?'اختار الطلبات الأول':!ag?'اختار المندوب':'🚚 إخراج '+selectedOrders.size+' طلب مع '+ag.name;
  }
@@ -667,9 +671,9 @@ async function deliveryView(){
  function renderReady(){
   orderList.replaceChildren(...(ready.length?ready.map(o=>{
    const cb=h('input',{type:'checkbox'});cb.checked=selectedOrders.has(o.order_no);cb.onchange=()=>{cb.checked?selectedOrders.add(o.order_no):selectedOrders.delete(o.order_no);updCreate()};
-   return h('label',{class:'card',style:'display:flex;gap:10px;align-items:center;margin:7px 0;color:var(--ink);cursor:pointer'},cb,h('span',{style:'flex:1;min-width:0'},h('b',{},'#'+o.order_no+' • '+(o.customer_name||'')),h('div',{class:'mut'},(o.phone||'')+' • '+(o.address||'')),h('div',{class:'stat'},'قيمة المنتجات: '+money(o.subtotal))));
+   return h('label',{class:'card',style:'display:flex;gap:10px;align-items:center;margin:7px 0;color:var(--ink);cursor:pointer'},cb,h('span',{style:'flex:1;min-width:0'},h('b',{},'#'+o.order_no+' • '+(o.customer_name||'')),h('div',{class:'mut'},(o.phone||'')+' • '+(o.address||'')),h('div',{class:'stat'},o.payment_method==='instapay'?'📲 انستاباي (لا يُحصَّل)':'💵 كاش: '+money(o.subtotal))));
   }):[h('p',{class:'mut'},'مفيش طلبات جاهزة للتسليم حاليًا. حوّل الطلب لـ "جاهز للتسليم" من تبويب الطلبات.')]));updCreate()}
- async function loadReady(){try{ready=await A('/rest/v1/orders?select=id,order_no,customer_name,phone,address,subtotal,status&status=eq.ready_for_delivery&order=created_at.asc&limit=500');selectedOrders=new Set([...selectedOrders].filter(n=>ready.some(o=>o.order_no===n)));renderReady()}catch(e){orderList.replaceChildren(h('p',{class:'mut'},'تعذر تحميل الطلبات الجاهزة: '+errMsg(e)))}}
+ async function loadReady(){try{ready=await A('/rest/v1/orders?select=id,order_no,customer_name,phone,address,subtotal,status,payment_method&status=eq.ready_for_delivery&order=created_at.asc&limit=500');selectedOrders=new Set([...selectedOrders].filter(n=>ready.some(o=>o.order_no===n)));renderReady()}catch(e){orderList.replaceChildren(h('p',{class:'mut'},'تعذر تحميل الطلبات الجاهزة: '+errMsg(e)))}}
  const selectAll=h('button',{class:'sec sm',onclick:()=>{if(selectedOrders.size===ready.length)selectedOrders.clear();else ready.forEach(o=>selectedOrders.add(o.order_no));renderReady()}},'تحديد الكل');
  const createBox=h('section',{},h('h4',{},'1) الطلبات الجاهزة للتسليم'),
   h('div',{class:'row',style:'justify-content:space-between;align-items:center'},selectedCount,h('div',{class:'row'},selectAll,h('button',{class:'sec sm',onclick:loadReady},'↻ تحديث'))),orderList,
@@ -677,23 +681,23 @@ async function deliveryView(){
  /* ---- trips ---- */
  const tripList=h('div');
  const allToggle=h('button',{class:'sec',onclick:async()=>{showAll=!showAll;allToggle.textContent=showAll?'عرض الرحلات المفتوحة فقط':'عرض كل الرحلات';await loadTrips()}},'عرض كل الرحلات');
- async function loadTrips(){try{const r=await rpc('admin_list_delivery_trips',{p_only_open:!showAll});trips=r.trips||[];renderTrips()}catch(e){tripList.replaceChildren(h('p',{class:'mut'},'تعذر تحميل الرحلات: '+errMsg(e)))}}
+ async function loadTrips(){try{const r=await rpc('admin_list_delivery_trips',{p_only_open:!showAll});trips=r.trips||[];await loadPayMap(trips.flatMap(t=>(t.orders||[]).map(o=>o.order_no)));renderTrips()}catch(e){tripList.replaceChildren(h('p',{class:'mut'},'تعذر تحميل الرحلات: '+errMsg(e)))}}
  function renderTrips(){
   tripList.replaceChildren(...(trips.length?trips.map(t=>{
    const details=h('div');
    const head=h('div',{class:'row',style:'justify-content:space-between'},h('b',{},'🚚 '+t.agent_name),h('span',{class:'badge'},new Date(t.created_at).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'})));
    const stats=h('div',{class:'row'},h('span',{class:'stat'},'الطلبات: '+t.orders_count),h('span',{class:'stat'},'تم التسليم: '+t.delivered_count),h('span',{class:'stat'},'مرتجع: '+t.returned_count),h('span',{class:'stat'},'مع المندوب: '+t.pending_count));
-   const total=h('div',{class:'row',style:'justify-content:space-between;margin:8px 0'},h('b',{},'المحصّل: '+money(t.collected_total)),h('span',{class:'mut'},'إجمالي المنتجات: '+money(t.product_total)));
+   const total=h('div',{class:'row',style:'justify-content:space-between;margin:8px 0'},h('b',{},'المحصّل كاش: '+money((t.orders||[]).filter(o=>o.delivery_result==='delivered'&&isCash(o.order_no)).reduce((s,o)=>s+(+o.product_amount||0),0))),h('span',{class:'mut'},'إجمالي الكاش المطلوب: '+money((t.orders||[]).filter(o=>o.delivery_result!=='returned'&&isCash(o.order_no)).reduce((s,o)=>s+(+o.product_amount||0),0))));
    const list=(t.orders||[]).map(o=>{
     const state=o.delivery_result==='pending'?'مع المندوب':o.delivery_result==='delivered'?'تم التسليم والتحصيل':'مرتجع';
-    return h('div',{class:'card'},h('div',{class:'row',style:'justify-content:space-between'},h('b',{},'طلب #'+o.order_no),h('span',{class:'badge'},state)),h('div',{class:'mut'},(o.customer_name||'')+' • '+(o.phone||'')),h('div',{class:'mut'},o.address||''),h('div',{class:'row',style:'justify-content:space-between'},h('b',{},money(o.product_amount)),o.delivery_result==='pending'?h('div',{class:'row'},h('button',{class:'go sm',onclick:()=>setResult(o,true)},'تم التسليم والتحصيل'),h('button',{class:'sec sm danger',onclick:()=>setResult(o,false)},'مرتجع')):h('span',{class:'mut'},o.collected?'تم التحصيل':'غير محصّل')));
+    return h('div',{class:'card'},h('div',{class:'row',style:'justify-content:space-between'},h('b',{},'طلب #'+o.order_no),h('span',{class:'badge'},state)),h('div',{class:'mut'},(o.customer_name||'')+' • '+(o.phone||'')),h('div',{class:'mut'},o.address||''),h('div',{class:'row',style:'justify-content:space-between'},h('b',{},isCash(o.order_no)?money(o.product_amount):'📲 انستاباي (لا يُحصَّل)'),o.delivery_result==='pending'?h('div',{class:'row'},h('button',{class:'go sm',onclick:()=>setResult(o,true)},'تم التسليم والتحصيل'),h('button',{class:'sec sm danger',onclick:()=>setResult(o,false)},'مرتجع')):h('span',{class:'mut'},!isCash(o.order_no)?'تم التسليم':o.collected?'تم التحصيل':'غير محصّل')));
    });
    details.append(...list);
    return h('details',{class:'card'},h('summary',{},h('div',{style:'flex:1'},head,stats,total)),details);
   }):[h('p',{class:'mut'},showAll?'لا توجد رحلات مسجلة':'لا توجد رحلات مفتوحة حاليًا')]));
  }
  async function setResult(o,delivered){
-  const msg=delivered?'تأكيد تسليم الطلب #'+o.order_no+' وتحصيل قيمة المنتجات؟':'تسجيل الطلب #'+o.order_no+' كمرتجع؟';
+  const msg=delivered?(isCash(o.order_no)?'تأكيد تسليم الطلب #'+o.order_no+' وتحصيل قيمة المنتجات؟':'تأكيد تسليم الطلب #'+o.order_no+'؟ (مدفوع انستاباي، لا يوجد تحصيل)'):'تسجيل الطلب #'+o.order_no+' كمرتجع؟';
   if(!confirm(msg))return;
   try{await rpc('admin_set_delivery_order_result',{p_trip_order_id:o.trip_order_id,p_delivered:delivered});toast(delivered?'تم تسجيل التسليم والتحصيل':'تم تسجيل المرتجع');await Promise.all([loadTrips(),loadAgents()])}
   catch(e){toast('تعذر تسجيل النتيجة: '+errMsg(e))}
@@ -723,7 +727,7 @@ async function deliveryView(){
 async function setView(){const v=$('#v');let rows=[];try{rows=await A('/rest/v1/settings?select=*')}catch(e){return v.replaceChildren(h('div',{class:'card'},'جدول الإعدادات غير موجود. شغّل كود الإعدادات في Supabase (SQL Editor) ثم حدّث الصفحة.'))}
 const o={};rows.forEach(r=>o[r.key]=r.value);
 v.replaceChildren(h('div',{class:'card'},inp(o,'whatsapp','رقم واتساب المحل (بالصيغة الدولية بدون +، مثال 201012345678)','tel'),inp(o,'instapay','عنوان انستاباي أو الرقم المرتبط'),inp(o,'instaName','اسم صاحب حساب انستاباي (اختياري)'),
-h('button',{class:'go',onclick:async()=>{try{await A('/rest/v1/settings?on_conflict=key',{method:'POST',prefer:'resolution=merge-duplicates',body:['whatsapp','instapay','instaName'].map(k=>({key:k,value:String(o[k]||'')}))});toast('تم الحفظ')}catch(e){toast('تعذر الحفظ: '+errMsg(e))}}},'💾 حفظ')))}
+h('button',{class:'go',onclick:async()=>{try{await A('/rest/v1/settings?on_conflict=key',{method:'POST',prefer:'resolution=merge-duplicates',body:['whatsapp','instapay','instaName'].map(k=>({key:k,value:String(o[k]||'')}))});Object.assign(SET,o);toast('تم الحفظ')}catch(e){toast('تعذر الحفظ: '+errMsg(e))}}},'💾 حفظ')))}
 setInterval(()=>{if(S&&tab==='orders'&&!document.hidden&&!document.querySelector('details[open]')&&ordersView.reload)ordersView.reload().catch(()=>{})},60000);
 S?start():loginView();
 </script></body></html>
