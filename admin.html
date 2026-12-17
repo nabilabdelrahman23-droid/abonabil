@@ -190,9 +190,9 @@ function sendRawbt(canvases){
   for(let y0=0;y0<H;y0+=240){
    const hh=Math.min(240,H-y0);
    out.push(0x1D,0x76,0x30,0,bpr&255,bpr>>8,hh&255,hh>>8);
-   for(let y=y0;y<y0+hh;y++)for(let bx=0;bx<bpr;bx++){let v=0;for(let k=0;k<8;k++){const i=(y*W+bx*8+k)*4;if(px[i]*0.3+px[i+1]*0.59+px[i+2]*0.11<170)v|=0x80>>k}out.push(v)}
+   for(let y=y0;y<y0+hh;y++)for(let bx=0;bx<bpr;bx++){let v=0;for(let k=0;k<8;k++){const i=(y*W+bx*8+k)*4;if(px[i]*0.3+px[i+1]*0.59+px[i+2]*0.11<190)v|=0x80>>k}out.push(v)}
   }
-  out.push(0x1B,0x64,4);
+  out.push(0x1B,0x64,6);
   if(out.length>230000){toast('الإيصالات دي كبيرة على الطابعة. اطبع إيصال واحد في المرة.');return false}
   const u=new Uint8Array(out);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));
   const a=document.createElement('a');a.href='rawbt:base64,'+btoa(s);document.body.append(a);a.click();a.remove();return true;
@@ -204,17 +204,18 @@ try{await document.fonts.load('700 22px Cairo');await document.fonts.ready}catch
 const img=new Image();img.src=RLOGO;try{await img.decode()}catch(e){}
 let d='';try{d=new Date(o.created_at).toLocaleString('ar-EG-u-nu-latn',{hour12:false})}catch(e){d=o.created_at}
 const mk=hh=>{const c=document.createElement('canvas');c.width=W*S;c.height=Math.ceil(hh*S);const x=c.getContext('2d');x.scale(S,S);x.fillStyle='#fff';x.fillRect(0,0,W,hh);x.fillStyle='#000';x.strokeStyle='#000';x.direction='rtl';x.textBaseline='top';return [c,x]};
-function lay(x,draw){let y=16;const font=(z,b)=>{x.font=(b?'700 ':'400 ')+z+'px '+F};
-const hr=()=>{y+=6;if(draw){x.save();x.setLineDash([6,5]);x.lineWidth=1.5;x.beginPath();x.moveTo(P,y);x.lineTo(W-P,y);x.stroke();x.restore()}y+=12};
+function lay(x,draw){let y=16;const font=(z,b)=>{x.font='700 '+z+'px '+F};
+const hr=()=>{y+=6;if(draw){x.save();x.setLineDash([8,5]);x.lineWidth=3;x.beginPath();x.moveTo(P,y);x.lineTo(W-P,y);x.stroke();x.restore()}y+=12};
 const wrap=(t,maxW)=>{const ls=[];let cur='';for(const w of String(t).split(/\s+/)){const tr=cur?cur+' '+w:w;if(x.measureText(tr).width>maxW&&cur){ls.push(cur);cur=w}else cur=tr}ls.push(cur);return ls};
 const text=(t,z,b,al)=>{font(z,b);for(const l of wrap(t,W-2*P)){if(draw){x.textAlign=al==='c'?'center':'right';x.fillText(l,al==='c'?W/2:W-P,y)}y+=Math.round(z*1.55)}};
 const pair=(name,price,z,b)=>{font(z,b);const pw=x.measureText(price).width+14,ls=wrap(name,W-2*P-pw);ls.forEach((l,i)=>{if(draw){x.textAlign='right';x.fillText(l,W-P,y);if(i===0){x.textAlign='left';x.fillText(price,P,y)}}y+=Math.round(z*1.55)})};
-if(img.naturalWidth){const lw=300,lh=lw*img.naturalHeight/img.naturalWidth;if(draw)x.drawImage(img,(W-lw)/2,y,lw,lh);y+=lh+4}
+const grand=(lbl,val)=>{const z=40,hgt=Math.round(z*1.55)+14;if(draw){x.save();x.lineWidth=4;x.strokeRect(P,y,W-2*P,hgt);x.restore();font(z,true);x.textAlign='right';x.fillText(lbl,W-P-12,y+7);x.textAlign='left';x.fillText(val,P+12,y+7)}y+=hgt+8};
+if(img.naturalWidth){const lw=190,lh=Math.round(lw*img.naturalHeight/img.naturalWidth);if(draw){const t=document.createElement('canvas');t.width=lw*S;t.height=lh*S;const tx=t.getContext('2d',{willReadFrequently:true});tx.fillStyle='#fff';tx.fillRect(0,0,t.width,t.height);tx.drawImage(img,0,0,t.width,t.height);const id=tx.getImageData(0,0,t.width,t.height),p=id.data;for(let k=0;k<p.length;k+=4){const v=(p[k]*0.3+p[k+1]*0.59+p[k+2]*0.11)<150?0:255;p[k]=p[k+1]=p[k+2]=v;p[k+3]=255}tx.putImageData(id,0,0);x.drawImage(t,(W-lw)/2,y,lw,lh)}y+=lh+4}
 hr();text('إيصال طلب رقم #'+o.order_no,28,true,'c');text(d,19,false,'c');hr();
 text('الاسم: '+o.customer_name,22);text('الموبايل: '+o.phone,22);text('العنوان: '+o.address,22);hr();
 for(const i of o.order_items){pair(i.name,$f(i.line_total),23,true);font(19,false);text(fq(i.qty,i.unit)+' × '+$f(i.unit_price),19);y+=4}
-hr();pair('إجمالي المنتجات',$f(o.subtotal),23,true);if(ship){pair('إجمالي التوصيل',$f(ship.total),21,false);pair('الإجمالي شامل التوصيل',$f(ship.grand),28,true)}else pair('الإجمالي',$f(o.total),28,true);text('الدفع: '+(PAY[o.payment_method]||o.payment_method),22);if(o.notes)text('ملاحظات: '+o.notes,22);hr();
-text(NOTICE,19);hr();text('شكرًا لتعاملكم معنا',24,true,'c');return y+16}
+hr();pair('إجمالي المنتجات',$f(o.subtotal),23,true);if(ship)pair('إجمالي التوصيل',$f(ship.total),22,true);hr();grand('الإجمالي',$f(ship?ship.grand:o.total));text('الدفع: '+(PAY[o.payment_method]||o.payment_method),22);if(o.notes)text('ملاحظات: '+o.notes,22);hr();
+text(NOTICE,19);hr();text('شكرًا لتعاملكم معنا',26,true,'c');return y+90}
 const [c0,x0]=mk(10);const hh=lay(x0,false);const [c,x]=mk(hh);lay(x,true);return c}
 async function openReceiptImage(o){toast('جاري تجهيز الإيصال...');let blob;
 try{const c=await receiptCanvas(o);blob=await new Promise(r=>c.toBlob(r,'image/png'))}catch(e){return toast('تعذر تجهيز الإيصال')}
