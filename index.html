@@ -191,6 +191,7 @@ try{
 }catch(e){pendingWebOrder=null}
 const save=()=>{try{localStorage.setItem('cart',JSON.stringify(cart));localStorage.setItem('info',JSON.stringify(info));localStorage.setItem('pay',pay)}catch(e){}};
 const savePendingWebOrder=()=>{try{localStorage.setItem('abn_pending_web_order',JSON.stringify(pendingWebOrder));if(localStorage.getItem('abn_pending_web_order')===null)throw new Error()}catch(e){pendingWebOrder=null;throw new Error('تعذر حفظ محاولة الطلب على الجهاز؛ لا ترسل الطلب قبل التأكد من تفعيل التخزين.')}};
+const arOrd=(c,p)=>{const o=[];c.forEach(k=>{const g=p.filter(x=>x.category_id===k.id);o.push(...(k.sort_mode==='manual'?g:g.sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'))))});const ids=new Set(o.map(x=>x.id));return o.concat(p.filter(x=>!ids.has(x.id)))};
 const prod=id=>prods.find(p=>p.id===id),ids=()=>Object.keys(cart).filter(prod);
 const total=()=>ids().reduce((s,id)=>s+prod(id).price*cart[id],0);
 const stepOf=p=>+p.step||1,minOf=p=>(+p.min_qty>0?+p.min_qty:stepOf(p));
@@ -369,11 +370,12 @@ catch(e){busy=false;openCart();if(e.status&&e.status>=400&&e.status<500){pending
 const CK='abn_cache_v1';let cached=null,shown=false,sig0='';
 try{cached=JSON.parse(localStorage.getItem(CK)||'null')}catch(e){}
 if(cached&&Array.isArray(cached.c)&&Array.isArray(cached.p)&&Date.now()-(+cached.t||0)<7*864e5){
- cats=cached.c;prods=cached.p;if(cached.s)Object.assign(S,cached.s);sig0=JSON.stringify([cats,prods,cached.s||{}]);
+ cats=cached.c;prods=arOrd(cached.c,cached.p);if(cached.s)Object.assign(S,cached.s);sig0=JSON.stringify([cats,prods,cached.s||{}]);
  try{drawChips();drawList();drawBar();shown=true}catch(e){shown=false}
 }
 try{let sets=null;[cats,prods,sets]=await Promise.all([api('/rest/v1/categories?select=*&active=eq.true&order=sort.asc'),api('/rest/v1/products?select=*&price=gt.0&order=sort.asc,name.asc'),api('/rest/v1/settings?select=*').catch(()=>null)]);
 try{(sets||[]).forEach(r=>S[r.key]=r.value)}catch(e){}
+prods=arOrd(cats,prods);
 try{localStorage.setItem(CK,JSON.stringify({t:Date.now(),c:cats,p:prods,s:S}))}catch(e){}
 if(!pendingWebOrder){Object.keys(cart).forEach(id=>{const p=prod(id);if(!p)delete cart[id];else if(cart[id]<minOf(p))cart[id]=minOf(p)});save()}
 if(!shown||JSON.stringify([cats,prods,S])!==sig0){drawChips();drawList()}
