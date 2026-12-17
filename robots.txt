@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /admin.html
+Disallow: /q.html
+Allow: /
+
+Sitemap: https://abonabil.com/sitemap.xml
