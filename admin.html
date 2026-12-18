@@ -330,13 +330,25 @@ function makeBulkBar(){const u=bulkUI={};
   h('div',{class:'row',style:'justify-content:space-between;align-items:center'},u.cnt,h('div',{class:'row'},
    h('button',{class:'sec sm',onclick:()=>{document.querySelectorAll('.ocheck').forEach(c=>{c.checked=true;bulkSel.add(+c.dataset.no)});updBulk()}},'تحديد الكل'),
    h('button',{class:'sec sm',onclick:()=>{bulkSel.clear();document.querySelectorAll('.ocheck').forEach(c=>c.checked=false);updBulk()}},'إلغاء'))),
-  h('div',{class:'row',style:'margin-top:8px'},u.st,h('button',{class:'go sm',onclick:bulkStatus},'تطبيق'),h('button',{class:'go sm',onclick:bulkPrint},'🖨️ طباعة')),
+  h('div',{class:'row',style:'margin-top:8px'},u.st,h('button',{class:'go sm',onclick:bulkStatus},'تطبيق'),h('button',{class:'go sm',onclick:bulkPrint},'🖨️ طباعة'),h('button',{class:'sec sm danger',onclick:bulkDelete},'🗑️ حذف')),
   u.trip)}
 async function updBulk(){const box=bulkBox;if(!box||!box.isConnected)return;const nums=[...bulkSel];box.style.display=nums.length?'block':'none';bulkUI.cnt.textContent='المحدد: '+nums.length;
  const ready=nums.length>0&&nums.every(n=>bulkMap.get(n)&&bulkMap.get(n).status==='ready_for_delivery');bulkUI.trip.style.display=ready?'flex':'none'}
 async function bulkStatus(){const nums=[...bulkSel],ns=bulkUI.st.value;if(!nums.length)return;if(!ns)return toast('اختار الحالة الأول');if(ns==='out_for_delivery')return bulkTrip();if(ns==='cancelled'&&!confirm('إلغاء '+nums.length+' طلب؟'))return;
  let ok=0,skip=0;const bad=[];for(const n of nums){try{await A('/rest/v1/rpc/admin_change_order_status',{method:'POST',body:{p_order_no:n,p_new_status:ns}});ok++}catch(e){const m=errMsg(e);if(/بالفعل في هذه الحالة/.test(m))skip++;else bad.push('#'+n+': '+m)}}
  toast('تم تغيير '+ok+' طلب'+(skip?' • '+skip+' كانوا في نفس الحالة':'')+(bad.length?' • فشل '+bad.length+' ('+bad[0]+')':''));bulkSel.clear();if(ordersView.reload)ordersView.reload()}
+/* ---- permanent delete of orders (for test orders) ---- */
+async function deleteOrders(list,el){
+ list=(list||[]).filter(Boolean);if(!list.length)return;
+ const nums=list.map(o=>o.order_no),risky=list.filter(o=>o.status==='delivered'||o.payment_received||o.collected);
+ const msg=(nums.length===1?'حذف الطلب #'+nums[0]+(list[0].customer_name?' ('+list[0].customer_name+')':''):'حذف '+nums.length+' طلب')+' نهائيًا؟\n\nهيتمسح من الطلبات والمندوبين والتحصيلات وكل التقارير، ومش هينفع تسترجعه.'+(risky.length?'\n\n⚠️ فيه '+risky.length+' طلب اتسلّم أو اتحصّل. اتأكد إنه تجريبي.':'');
+ if(!confirm(msg))return;
+ try{const r=await A('/rest/v1/rpc/admin_delete_orders',{method:'POST',body:{p_order_nos:nums}});
+  toast('تم حذف '+(r&&r.deleted!=null?r.deleted:nums.length)+' طلب نهائيًا');
+  nums.forEach(n=>{bulkSel.delete(n);bulkMap.delete(n)});
+  if(el&&nums.length===1){el.remove();updBulk();refreshNew()}else{updBulk();if(ordersView.reload)ordersView.reload();refreshNew()}
+ }catch(e){const m=errMsg(e);toast(/admin_delete_orders|schema cache|PGRST202|Could not find/i.test(m)?'شغّل ملف SQL الخاص بالحذف في Supabase الأول':'تعذر الحذف: '+m)}}
+function bulkDelete(){deleteOrders([...bulkSel].map(n=>bulkMap.get(n)).filter(Boolean))}
 function bulkTrip(){const objs=[...bulkSel].map(n=>bulkMap.get(n));dispatchOrders(objs,{onDone:()=>{bulkSel.clear();if(ordersView.reload)ordersView.reload()}})}
 function bulkPrint(){const objs=[...bulkSel].map(n=>bulkMap.get(n)).filter(Boolean);if(!objs.length)return;if(objs.length===1)return rawbtPrint(objs[0]);
  const done=new Set();let per=1,busy=false;
@@ -466,7 +478,8 @@ ship?h('div',{class:'note'},'🚚 إجمالي التوصيل: '+C(ship.total)+'
   (()=>{const lb=sel(d,'status','الحالة',statusOpts(o)),se=lb.querySelector('select');se.addEventListener('change',()=>{if(d.status==='out_for_delivery'&&o.status!=='out_for_delivery'){dispatchOrders([o],{onDone:()=>refreshCard(el,o.order_no),onCancel:()=>{d.status=o.status;se.value=o.status}})}});return lb})(),
   h('div',{class:'row'},h('button',{class:'go',onclick:async()=>{if(d.status==='out_for_delivery'&&o.status!=='out_for_delivery')return dispatchOrders([o],{onDone:()=>refreshCard(el,o.order_no)});try{await A('/rest/v1/rpc/admin_change_order_status',{method:'POST',body:{p_order_no:o.order_no,p_new_status:d.status}});toast('تم حفظ حالة الطلب وتسجيلها');refreshCard(el,o.order_no)}catch(e){toast('تعذر الحفظ: '+errMsg(e))}}},'💾 حفظ الحالة'),
    (()=>{const ws=h('select',{style:'width:auto;margin:0'},[['80','ورق 80 مم'],['58','ورق 58 مم']].map(([k,t])=>h('option',{value:k,selected:paperW()===k?'':null},t)));ws.onchange=()=>{try{localStorage.setItem('rw',ws.value)}catch(e){}};return ws})(),
-   h('a',{class:'sec',target:'_blank',rel:'noopener',href:'https://wa.me/'+wa(o.phone)+'?text='+encodeURIComponent(receipt(o))},'💬 إرسال الفاتورة كنص')))));return el}
+   h('a',{class:'sec',target:'_blank',rel:'noopener',href:'https://wa.me/'+wa(o.phone)+'?text='+encodeURIComponent(receipt(o))},'💬 إرسال الفاتورة كنص'),
+   h('button',{class:'sec danger',onclick:()=>deleteOrders([o],el)},'🗑️ حذف الطلب نهائيًا')))));return el}
 /* ---- customer change / cancellation requests ---- */
 async function requestsView(){
  const v=$('#v'),L=h('div'),refresh=h('button',{class:'sec',onclick:load},'↻ تحديث الطلبات');
