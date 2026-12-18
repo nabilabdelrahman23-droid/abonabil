@@ -1,0 +1,33 @@
+{
+ "name": "لوحة تحكم عطارة أبو نبيل",
+ "short_name": "أبو نبيل",
+ "description": "لوحة تحكم الطلبات والمنتجات",
+ "start_url": "/admin.html",
+ "scope": "/admin.html",
+ "display": "standalone",
+ "orientation": "portrait",
+ "lang": "ar",
+ "dir": "rtl",
+ "background_color": "#ffffff",
+ "theme_color": "#14501f",
+ "icons": [
+  {
+   "src": "/admin-icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/admin-icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/admin-icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
