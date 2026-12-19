@@ -330,9 +330,18 @@ function clearFieldError(id){const el=document.getElementById(id);if(!el)return;
 function showFieldErrors(list){document.querySelectorAll('.field-error-msg').forEach(n=>n.remove());document.querySelectorAll('.field-err').forEach(n=>n.classList.remove('field-err'));if(!list||!list.length)return;let first=null;for(const [id,msg] of list){const el=document.getElementById(id);if(!el)continue;el.classList.add('field-err');el.after(h('small',{class:'field-error-msg'},msg));el.addEventListener('input',()=>clearFieldError(id),{once:true});if(!first)first=el}toast(list.length>1?'فيه '+list.length+' خانات محتاجة تصحيح، معلّمة بالأحمر.':'راجع الخانة المعلّمة بالأحمر.');if(first){first.focus();first.scrollIntoView({behavior:'smooth',block:'center'})}}
 function showFieldError(message,id){showFieldErrors([[id,message]])}
 function bestProds(){try{return String(S.bestsellers||'').split(',').map(prod).filter(p=>p&&p.available&&+p.price>0).slice(0,8)}catch(e){return[]}}
-const PAGE=30,SHOW={};
-function drawList(){const L=$('#list'),t=norm(q);L.replaceChildren();if(!t&&cur==='all'){const hp=bestProds();if(hp.length)L.append(h('h2',{},'🔥 الأكثر طلبًا'),...hp.map(card))}
-if(!t){cats.filter(c=>cur==='all'||c.id===cur).forEach(c=>{const all=prods.filter(p=>p.category_id===c.id);if(!all.length)return;const lim=SHOW[c.id]||PAGE,ps=all.slice(0,lim);L.append(h('h2',{},(c.icon+' '+c.name).trim()),...ps.map(card));if(all.length>lim)L.append(h('button',{class:'more',onclick:()=>{SHOW[c.id]=lim+PAGE;drawList()}},'⬇️ عرض المزيد من '+c.name+' (باقي '+(all.length-lim)+' منتج)'))});if(!L.children.length)L.append(h('p',{class:'empty'},'لا توجد منتجات'));return}
+const PAGE=30;let _io=null;
+function drawList(){const L=$('#list'),t=norm(q);if(_io){_io.disconnect();_io=null}L.replaceChildren();if(!t&&cur==='all'){const hp=bestProds();if(hp.length)L.append(h('h2',{},'🔥 الأكثر طلبًا'),...hp.map(card))}
+if(!t){const seq=[];cats.filter(c=>cur==='all'||c.id===cur).forEach(c=>{const all=prods.filter(p=>p.category_id===c.id);if(!all.length)return;seq.push({c});all.forEach(p=>seq.push({p}))});
+if(!seq.length){L.append(h('p',{class:'empty'},'لا توجد منتجات'));return}
+/* تحميل تلقائي: أول 30 منتج، وكل ما العميل ينزل بيتحمل 30 كمان من غير ما يضغط على حاجة */
+let pos=0;const sent=h('div',{style:'grid-column:1/-1;text-align:center;color:var(--mut);padding:18px;font-size:13px'},'⬇️ جاري تحميل المزيد...');
+const more=()=>{let cnt=0;const frag=[];while(pos<seq.length&&cnt<PAGE){const x=seq[pos++];if(x.c)frag.push(h('h2',{},(x.c.icon+' '+x.c.name).trim()));else{frag.push(card(x.p));cnt++}}
+ sent.before(...frag);if(pos>=seq.length){sent.remove();if(_io){_io.disconnect();_io=null}}};
+const fill=()=>{while(pos<seq.length&&sent.isConnected&&sent.getBoundingClientRect().top<innerHeight+1500)more()};
+L.append(sent);more();
+if(pos<seq.length){if('IntersectionObserver' in window){_io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))fill()},{rootMargin:'1500px 0px'});_io.observe(sent);fill()}else{while(pos<seq.length)more()}}
+return}
 const r=searchProds(q);if(r.fuzzy)L.append(sugBox('مفيش نتيجة مطابقة تمامًا. تقصد:',r.list.slice(0,3).map(x=>x.p)));
 cats.forEach(c=>{const ps=r.list.filter(x=>x.p.category_id===c.id).map(x=>x.p);if(ps.length)L.append(h('h2',{},(c.icon+' '+c.name).trim()),...ps.map(card))});
 if(!r.list.length){const nb=nearProds(q);L.append(nb.length?sugBox('مفيش منتج مطابق للبحث. جرّب واحد من دول:',nb):h('div',{class:'sug'},h('div',{},'مفيش منتج مطابق للبحث. جرّب كلمة تانية.')))}}
