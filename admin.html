@@ -630,7 +630,7 @@ async function prodsView(){const v=$('#v'),cached=!!prodsCache;let ps=prodsCache
 const si=h('input',{placeholder:'🔍 ابحث باسم المنتج',value:pq});
 const mk=(val,opts,cb)=>{const s=h('select',{},opts.map(([k,t])=>h('option',{value:k,selected:val===k?'':null},t)));s.onchange=()=>cb(s.value);return s};
 const cs=mk(pc,[['all','كل الأقسام']].concat(cats.map(c=>[c.id,c.name])),x=>{pc=x;render()});
-const fs=mk(pf,[['all','كل الحالات'],['noprice','بدون سعر'],['noimg','بدون صورة'],['off','غير متاح'],['on','متاح']],x=>{pf=x;render()});
+const fs=mk(pf,[['all','كل الحالات'],['noprice','بدون سعر'],['noimg','بدون صورة'],['off','غير متاح'],['on','متاح'],['nodesc','بدون وصف']],x=>{pf=x;render()});
 const L=h('div'),cnt=h('span',{class:'mut'}),bar=h('div',{id:'pbulk'});let shown=[];
 const old=document.getElementById('pbulk');if(old)old.remove();document.body.append(bar);
 const reload=async()=>{try{const f=await A(PQ);if(L.isConnected){ps=prodsCache=arOrd(f);render()}}catch(e){}};
@@ -707,14 +707,33 @@ h('button',{class:'go',style:'width:100%;margin:4px 0 12px',onclick:add},'➕ أ
 h('b',{},'أو الصق قايمة (منتج في كل سطر: الاسم ثم السعر)'),ta,
 h('button',{class:'sec',style:'width:100%;margin-top:6px',onclick:addMany},'📋 أضف القايمة كلها'),
 h('p',{class:'help'},'المنتج بدون سعر بيتضاف مخفي عن العملاء لحد ما تحدد سعره. الصورة تتضاف بعدين من زر تعديل.'))}
-function render(){const q=pq.trim();const F={all:()=>true,noprice:p=>!(+p.price>0),noimg:p=>!p.image_url,off:p=>!p.available,on:p=>!!p.available}[pf];
+function descTools(){
+const ta=h('textarea',{rows:'7',style:'width:100%',placeholder:'كمون مطحون | مطحون ناعم، للتتبيل والشوربة والبقوليات\nلوز مقشر | لوز أبيض مقشر للحلويات والتحميص'});
+const rep=h('input',{type:'checkbox',style:'width:auto;margin:0'});
+const noDesc=()=>ps.filter(p=>!(p.description||'').trim());
+const names=()=>noDesc().map(p=>p.name+' | '+p.unit+' | '+catName(p.category_id)).join('\n');
+const copy=async()=>{const t=names();if(!t)return toast('كل المنتجات ليها وصف');try{await navigator.clipboard.writeText(t);toast('تم نسخ '+t.split('\n').length+' اسم. الصقهم في المحادثة معايا')}catch(e){ta.value=t;ta.focus();ta.select();toast('انسخ الأسماء من المربع')}};
+const apply=async()=>{const rows=[],bad=[];ta.value.split(/\n+/).map(l=>l.trim()).filter(Boolean).forEach(l=>{const i=l.indexOf('|');if(i<1){bad.push(l);return}rows.push([l.slice(0,i).trim(),l.slice(i+1).replace(/\s+/g,' ').trim().replace(/^["«“]+|["»”]+$/g,'').trim()])});
+if(!rows.length)return toast('الصق الأوصاف الأول (كل سطر: الاسم | الوصف)');
+const upd=[],nf=[],long=[];let skipped=0;
+rows.forEach(([name,d])=>{if(!d)return;if(d.length>140){long.push(name);return}const ts=ps.filter(p=>nn(p.name)===nn(name));if(!ts.length){nf.push(name);return}ts.forEach(p=>{if(rep.checked||!(p.description||'').trim())upd.push([p,d]);else skipped++})});
+if(!upd.length)return toast('مفيش حاجة تتحدث'+(nf.length?'. مش لاقي: '+nf.slice(0,3).join('، '):'')+(skipped?'. باقي المنتجات عندها وصف (فعّل الاستبدال)':''));
+if(!confirm('هيتحدّث وصف '+upd.length+' منتج'+(skipped?'\n'+skipped+' عندهم وصف وهيتخطوا':'')+(nf.length?'\nمش لاقي '+nf.length+' اسم: '+nf.slice(0,5).join('، ')+(nf.length>5?'...':''):'')+(long.length?'\n'+long.length+' وصف أطول من 140 حرف اتخطوا':'')+(bad.length?'\n'+bad.length+' سطر من غير علامة |':'')+'\n\nنكمل؟'))return;
+try{for(const g of chunkArr(upd,6))await Promise.all(g.map(([p,d])=>A('/rest/v1/products?id=eq.'+p.id,{method:'PATCH',body:{description:d}})));upd.forEach(([p,d])=>p.description=d);ta.value='';render();toast('تم تحديث وصف '+upd.length+' منتج')}catch(e){toast(errMsg(e));reload()}};
+return h('details',{class:'card',style:'margin:6px 0'},h('summary',{style:'font-weight:800;cursor:pointer'},'📝 الأوصاف القصيرة للمنتجات'),
+h('p',{class:'help'},'الوصف بيظهر تحت اسم المنتج في الموقع وبيدخل في البحث. استخدم فلتر "بدون وصف" علشان تشوف الناقص.'),
+h('button',{class:'sec',style:'width:100%'.concat(''),onclick:copy},'📋 نسخ أسماء المنتجات اللي من غير وصف'),
+h('p',{class:'help'},'الصق الأوصاف هنا، كل سطر بالشكل ده: الاسم | الوصف'),ta,
+h('label',{style:'display:flex;align-items:center;gap:8px;margin:6px 0'},rep,'استبدل الأوصاف الموجودة كمان'),
+h('button',{class:'go',style:'width:100%',onclick:apply},'📝 تطبيق الأوصاف'))}
+function render(){const q=pq.trim();const F={all:()=>true,noprice:p=>!(+p.price>0),noimg:p=>!p.image_url,off:p=>!p.available,on:p=>!!p.available,nodesc:p=>!(p.description||'').trim()}[pf];
 const list=ps.filter(p=>(pc==='all'||p.category_id===pc)&&(!q||(p.name+' '+(p.description||'')).toLowerCase().includes(q.toLowerCase()))&&F(p));shown=list;
 cnt.textContent=list.length+' منتج (من '+ps.length+')';L.replaceChildren(...(list.length?list.map(row):[h('p',{class:'mut'},'لا توجد منتجات')]));updBar()}
 si.oninput=()=>{pq=si.value;render()};
 const newProd=()=>{if(!cats.length)return toast('أضف قسمًا أولًا');const c0=pc==='all'?cats[0].id:pc;editProd({category_id:c0,name:'',description:'',price:0,unit:'كجم',step:0.25,min_qty:0,weight_kg:0,image_url:null,available:false,sort:(ps.filter(x=>x.category_id===c0).reduce((m,x)=>Math.max(m,+x.sort||0),0)+10)},()=>reload())};
 const leave=fn=>()=>{psel.clear();updBar();fn()};
 v.replaceChildren(h('label',{},'',si),h('p',{class:'help'},'التعديلات هنا تُحفظ في قاعدة البيانات وتظهر على الموقع. تغيير بيانات المنتج لا يحذف صورته؛ حذف الصورة يتم فقط من زر حذف الصورة داخل التعديل.'),h('div',{class:'row'},h('label',{},'',cs),h('label',{},'',fs)),
-h('button',{class:'go',style:'width:100%;margin:4px 0',onclick:newProd},'+ منتج جديد'),quickAdd(),
+h('button',{class:'go',style:'width:100%;margin:4px 0',onclick:newProd},'+ منتج جديد'),quickAdd(),descTools(),
 h('div',{class:'row',style:'margin:0 0 4px'},h('button',{class:'sec',style:'flex:1',onclick:leave(()=>{tab='cats';draw()})},'🗂️ الأقسام'),h('button',{class:'sec',style:'flex:1',onclick:leave(()=>reorderView().catch(e=>toast(errMsg(e))))},'↕ ترتيب منتجات القسم'),h('button',{class:'sec',style:'flex:1',onclick:alphaAll},'🔤 أبجدي لكل الأقسام'),h('button',{class:'sec',style:'flex:1',onclick:()=>updBest(true)},'🔥 تحديث الأكثر طلبًا')),
 h('div',{class:'row',style:'justify-content:space-between;align-items:center;margin:4px 0'},cnt,h('button',{class:'sec sm',onclick:()=>{shown.forEach(p=>psel.add(p.id));render()}},'☑️ تحديد كل المعروض')),L);
 render();if(cached)reload()}
