@@ -15,7 +15,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#faf6ee;color:#2b2118;font:16px/1.4 system-ui,Tahoma,Arial,sans-serif;padding-bottom:84px;max-width:640px;margin-inline:auto}
+body{margin:0;background:#faf6ee;color:#2b2118;font:16px/1.4 system-ui,Tahoma,Arial,sans-serif;padding-bottom:150px;max-width:640px;margin-inline:auto}
 button,input,select,textarea{font:inherit;color:inherit}
 button,.fb,.it{touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 button:active{transform:scale(.96);filter:brightness(.93)}
@@ -23,7 +23,7 @@ html{-webkit-text-size-adjust:100%;overscroll-behavior:none}
 button{background:#f1e3c8;border:1px solid #e4d7bf;border-radius:12px;padding:10px 12px}
 button.p{background:#8a5a1e;color:#fff;border-color:#8a5a1e;font-weight:700}
 input,textarea,select{background:#fff;border:1px solid #e4d7bf;border-radius:12px;padding:11px;width:100%}
-header{position:sticky;top:0;z-index:5;background:#faf6ee;padding:8px}
+header{position:sticky;top:0;z-index:5;background:#faf6ee;padding:8px;display:flex;gap:6px;align-items:center}header input{flex:1;min-width:0}header button{padding:10px 11px;white-space:nowrap}.ud{background:#fde7e7;color:#c62828;border-color:#f3c4c4;font-weight:800}
 .hr{display:flex;gap:6px;margin-top:6px}.hr button{flex:1;padding:8px 4px}
 #cats,#fav{display:flex;gap:6px;overflow-x:auto;padding:6px 8px}
 #cats button,#fav button{white-space:nowrap}
@@ -39,7 +39,11 @@ header{position:sticky;top:0;z-index:5;background:#faf6ee;padding:8px}
 .ln .n{flex:1}.ln small{display:block;color:#7a6a58}.ln .x{color:#c62828;padding:6px 10px}
 .tot{display:flex;justify-content:space-between;font-size:28px;font-weight:800;margin:10px 0}
 .row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1}
-#bar{position:fixed;inset:auto 0 0 0;max-width:640px;margin-inline:auto;z-index:7;background:#8a5a1e;color:#fff;display:flex;justify-content:space-between;padding:16px 18px;font-size:20px;font-weight:800}
+#dock{position:fixed;inset:auto 0 0 0;max-width:640px;margin-inline:auto;z-index:7;background:#fff;border-top:2px solid #8a5a1e;display:grid;grid-template-columns:1fr 118px;gap:8px;padding:8px 10px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+#bar{min-width:0;cursor:pointer}
+#pv{font-size:14px;min-height:57px}#pv div{display:flex;justify-content:space-between;gap:8px;padding:1px 0;white-space:nowrap}#pv span{overflow:hidden;text-overflow:ellipsis}
+#bar .bt{display:flex;justify-content:space-between;align-items:baseline;border-top:1px dashed #e4d7bf;margin-top:3px;padding-top:3px;font-weight:800}#bar #bc{font-size:13px;color:#7a6a58;font-weight:400}#bar #bt{font-size:28px;color:#8a5a1e}
+#dpp{background:#2e7d32;color:#fff;border-color:#2e7d32;font-size:18px;font-weight:800;border-radius:14px;line-height:1.3}
 .md{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:20}
 .md.show{display:flex}
 .box{background:#fff;border-radius:18px 18px 0 0;padding:14px;width:100%;max-width:640px;max-height:96%;overflow:auto}
@@ -57,8 +61,8 @@ header{position:sticky;top:0;z-index:5;background:#faf6ee;padding:8px}
 </head>
 <body>
 <header>
- <input id="q" placeholder="ابحث عن صنف…" autocomplete="off">
- <div class="hr"><button id="undo">↩︎ تراجع</button><button id="free">➕ صنف حر</button><button id="rep">📊 التقارير</button><button id="gear">⚙️</button></div>
+ <input id="q" placeholder="ابحث…" autocomplete="off">
+ <button id="undo" class="ud" aria-label="تراجع">↩︎</button><button id="free" aria-label="صنف حر">➕ حر</button><button id="rep" aria-label="التقارير">📊</button><button id="gear" aria-label="الإعدادات">⚙️</button>
 </header>
 <div id="cats"></div><div id="fav"></div>
 <div id="list"></div>
@@ -71,7 +75,7 @@ header{position:sticky;top:0;z-index:5;background:#faf6ee;padding:8px}
  <div class="row"><button class="p" id="dp">تم + طباعة</button><button id="dn">تم بدون طباعة</button></div>
  <div class="row"><button id="closeInv">إغلاق</button></div>
 </aside>
-<div id="bar"><span id="bc"></span><span id="bt">0</span></div>
+<div id="dock"><div id="bar"><div id="pv"></div><div class="bt"><span id="bc"></span><span id="bt">0</span></div></div><button id="dpp">تم<br>+ طباعة</button></div>
 
 <div class="md" id="md"><div class="box"><div class="gr"></div>
  <div id="mn" style="font-size:20px;font-weight:800"></div>
@@ -117,6 +121,7 @@ function fmt(x){return (Math.round(x*100)/100).toLocaleString('en',{maximumFract
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function wt(g){return g>=1000?fmt(g/1000)+' كجم':fmt(g)+' جم'}
 function norm(s){return String(s).toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي')}
+var CATC=['#a1672b','#e08a2e','#3d8b8f','#8a6a3a','#5f8f2f','#8a8a8a'];
 var CATS=['مكسرات','مجففات','جوز هند','تمور','مشروبات وخروب','أخرى'];
 var BASE=[['كاجو اكسترا جامبو',790,0],['كاجو جامبو',700,0],['لوز وسط',500,0],['لوز محمص',575,0],['بندق نمرة 1',645,0],['بندق محمص',725,0],['فستق جامبو',800,0],['عين جمل حبة كاملة',450,0],['مكسرات مشكلة',330,0],['فول سوداني مفروك',120,0],
 ['مشمشية مقاس 8',330,1],['مشمشية مقاس 4',380,1],['زبيب إيراني نمرة 1',180,1],['زبيب مصري نمرة 1',200,1],['زبيب مصري نمرة 2',160,1],['زبيب مصري',100,1],['قراصية أرجنتيني',250,1],['تين توليدو مدور',80,1],['تين تركي جامبو نمرة 1',450,1],['تين تركي وسط',350,1],['تين حبل تركي',400,1],['قمر الدين توليدو سوري',64,1],['قمر الدين قمرين سوري',45,1],
@@ -137,14 +142,14 @@ function inv(){return S.invs[S.cur]}
 function byName(n){return S.items.filter(function(i){return i.n==n})[0]}
 function total(v){var t=0;v.l.forEach(function(l){t+=lt(l)});t-=(v.d||0);var st=S.set.rd;t=st?Math.round(t/st)*st:Math.round(t*100)/100;return Math.max(0,t)}
 var K=-1;
-function renderCats(){$('#cats').innerHTML=['الكل'].concat(CATS).map(function(c,i){return '<button data-k="'+(i-1)+'" class="'+(i-1==K?'on':'')+'">'+c+'</button>'}).join('')}
-function btn(it,i){var lw=it.s!=null&&it.s<=S.set.low;return '<button class="it" data-i="'+i+'"><b>'+esc(it.n)+'</b><span>'+fmt(it.p)+' / '+un(it)+'</span>'+(lw?'<i>⚠ باقي '+fmt(it.s)+' '+un(it)+'</i>':'')+'</button>'}
+function renderCats(){$('#cats').innerHTML=['الكل'].concat(CATS).map(function(c,i){return '<button data-k="'+(i-1)+'" class="'+(i-1==K?'on':'')+'"'+(i?' style="border-bottom:4px solid '+CATC[i-1]+'"':'')+'>'+c+'</button>'}).join('')}
+function btn(it,i){var lw=it.s!=null&&it.s<=S.set.low;return '<button class="it" data-i="'+i+'" style="border-inline-start:7px solid '+CATC[it.k==null?5:it.k]+'"><b>'+esc(it.n)+'</b><span>'+fmt(it.p)+' / '+un(it)+'</span>'+(lw?'<i>⚠ باقي '+fmt(it.s)+' '+un(it)+'</i>':'')+'</button>'}
 function renderList(){
  var q=norm($('#q').value.trim()),a=S.items.map(function(it,i){return {it:it,i:i}});
  if(q)a=a.filter(function(o){return norm(o.it.n).indexOf(q)>-1}).sort(function(x,y){return (norm(y.it.n).indexOf(q)==0)-(norm(x.it.n).indexOf(q)==0)});
  else{if(K>=0)a=a.filter(function(o){return o.it.k==K});a.sort(function(x,y){return (y.it.c||0)-(x.it.c||0)||x.it.n.localeCompare(y.it.n,'ar')})}
  var f=(!q&&K<0)?a.filter(function(o){return o.it.c>0}).slice(0,10):[];
- $('#fav').innerHTML=f.map(function(o){return '<button data-i="'+o.i+'">'+esc(o.it.n)+'</button>'}).join('');
+ $('#fav').innerHTML=f.map(function(o){return '<button data-i="'+o.i+'" style="border-bottom:4px solid '+CATC[o.it.k==null?5:o.it.k]+'">'+esc(o.it.n)+'</button>'}).join('');
  $('#list').innerHTML=a.map(function(o){return btn(o.it,o.i)}).join('')||'<p style="color:#7a6a58">مفيش نتيجة</p>';
 }
 function renderInv(){
@@ -152,7 +157,9 @@ function renderInv(){
  var v=inv();
  $('#lines').innerHTML=v.l.map(function(l,i){return '<div class="ln"><div class="n" data-e="'+i+'"><b>'+esc(l.n)+'</b><small>'+qt(l)+' × '+fmt(l.p)+'</small></div><b>'+fmt(lt(l))+'</b><button class="x" data-d="'+i+'">✕</button></div>'}).join('')||'<p style="color:#7a6a58">الفاتورة فاضية</p>';
  $('#disc').value=v.d?v.d:'';
- var t=fmt(total(v));$('#tot').textContent=t;$('#bt').textContent=t;$('#bc').textContent=v.l.length?v.l.length+' صنف · آخر: '+v.l[v.l.length-1].n+' ⌃':'الفاتورة فاضية';
+ var t=fmt(total(v));$('#tot').textContent=t;$('#bt').textContent=t;$('#bc').textContent=v.l.length?v.l.length+' صنف'+(S.invs.length>1?' · فاتورة '+(S.cur+1)+'/'+S.invs.length:'')+' ⌃':(S.invs.length>1?'فاتورة '+(S.cur+1)+'/'+S.invs.length:'فاضية');
+ $('#pv').innerHTML=v.l.slice(-3).reverse().map(function(l){return '<div><span>'+esc(l.n)+' · '+qt(l)+'</span><b>'+fmt(lt(l))+'</b></div>'}).join('')||'<div style="color:#7a6a58">دوس على صنف لإضافته</div>';
+ $('#dpp').style.opacity=v.l.length?1:.45;
  save();
 }
 /* ---- add modal ---- */
@@ -269,7 +276,7 @@ function finish(pr){
  S.cur=Math.min(S.cur,S.invs.length-1);
  $('#inv').classList.remove('open');renderList();renderInv();if(pr)printRc(r);
 }
-$('#dp').onclick=function(){finish(true)};$('#dn').onclick=function(){finish(false)};
+$('#dp').onclick=function(){finish(true)};$('#dpp').onclick=function(){finish(true)};$('#dn').onclick=function(){finish(false)};
 /* ---- reports ---- */
 function renderRep(){
  var td=new Date().toDateString(),ts=S.sales.filter(function(r){return new Date(r.t).toDateString()==td}),sum=0;ts.forEach(function(r){sum+=r.tot});
