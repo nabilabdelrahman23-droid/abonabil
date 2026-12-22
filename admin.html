@@ -202,8 +202,8 @@ function sendRawbt(canvases){
   const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,W,H);x.imageSmoothingQuality='high';
   let yy=0;canvases.forEach((b,i)=>{x.drawImage(b,0,yy,W,hs[i]);yy+=hs[i]+GAP});
   const px=x.getImageData(0,0,W,H).data,bpr=W/8,out=[0x1B,0x40];
-  for(let y0=0;y0<H;y0+=240){
-   const hh=Math.min(240,H-y0);
+  for(let y0=0;y0<H;y0+=64){
+   const hh=Math.min(64,H-y0);
    out.push(0x1D,0x76,0x30,0,bpr&255,bpr>>8,hh&255,hh>>8);
    for(let y=y0;y<y0+hh;y++)for(let bx=0;bx<bpr;bx++){let v=0;for(let k=0;k<8;k++){const i=(y*W+bx*8+k)*4;if(px[i]*0.3+px[i+1]*0.59+px[i+2]*0.11<190)v|=0x80>>k}out.push(v)}
   }
@@ -271,9 +271,9 @@ const text=(t,z,b,al)=>{font(z,b);for(const l of wrap(t,W-2*P)){if(draw){x.textA
 const pair=(name,price,z,b)=>{font(z,b);const pw=x.measureText(price).width+14,ls=wrap(name,W-2*P-pw);ls.forEach((l,i)=>{if(draw){x.textAlign='right';x.fillText(l,W-P,y);if(i===0){x.textAlign='left';x.fillText(price,P,y)}}y+=Math.round(z*1.55)})};
 const grand=(lbl,val)=>{const z=40,hgt=Math.round(z*1.55)+18;if(draw){x.save();x.lineWidth=4;x.strokeRect(P,y,W-2*P,hgt);x.restore();font(z,true);x.textBaseline='alphabetic';const m=x.measureText(lbl+' '+val),by=y+hgt/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;x.textAlign='right';x.fillText(lbl,W-P-14,by);x.textAlign='left';x.fillText(val,P+14,by);x.textBaseline='top'}y+=hgt+8};
 const paid=o.payment_method==='instapay'&&!!o.payment_received,unconf=o.payment_method==='instapay'&&!o.payment_received;
-const bar=(l1,l2,solid)=>{const z=solid?46:30,hgt=Math.round(z*1.55)+(l2?Math.round(24*1.5):0)+22;if(draw){x.save();if(solid){x.fillStyle='#000';x.fillRect(P,y,W-2*P,hgt);x.fillStyle='#fff'}else{x.lineWidth=4;x.setLineDash([10,6]);x.strokeRect(P,y,W-2*P,hgt)}x.textAlign='center';x.font='800 '+z+'px '+F;x.fillText(l1,W/2,y+11);if(l2){x.font='700 24px '+F;x.fillText(l2,W/2,y+11+Math.round(z*1.55))}x.restore()}y+=hgt+10};
+const bar=(l1,l2,solid)=>{const z=solid?52:30,hgt=Math.round(z*1.5)+(l2?38:0)+24;if(draw){x.save();x.fillStyle='#000';x.strokeStyle='#000';if(solid){x.lineWidth=7;x.strokeRect(P+3,y+3,W-2*P-6,hgt-6);x.lineWidth=2;x.strokeRect(P+13,y+13,W-2*P-26,hgt-26)}else{x.lineWidth=4;x.setLineDash([10,6]);x.strokeRect(P,y,W-2*P,hgt)}x.textAlign='center';x.font='800 '+z+'px '+F;x.fillText(l1,W/2,y+14);if(l2){x.font='700 24px '+F;x.fillText(l2,W/2,y+14+Math.round(z*1.5))}x.restore()}y+=hgt+10};
 const payBanner=()=>{y+=6;if(paid)bar('تم الدفع','مدفوع انستاباي — لا يوجد تحصيل',true);else if(unconf)bar('انستاباي: لم يتم تأكيد التحويل','راجع المحل قبل التسليم',false)};
-if(img.naturalWidth){const lw=paperW()==='58'?250:240,lh=Math.round(lw*img.naturalHeight/img.naturalWidth);if(draw){
+if(img.naturalWidth){const lw=paperW()==='58'?210:200,lh=Math.round(lw*img.naturalHeight/img.naturalWidth);if(draw){
  /* الطابعة بتطبع على عرض 576 (أو 384 للورق 58) نقطة، والصورة بتتصغّر من 1152. بنعمل ديذرنج على أبعاد الطباعة الفعلية وبعدين نكبّرها بعدد صحيح عشان النقط متتبهدلش */
  const pw=paperW()==='58'?384:576,k=Math.round(W*S/pw),dw=Math.max(40,Math.round(lw*pw/W)),dh=Math.round(dw*img.naturalHeight/img.naturalWidth);
  const t=document.createElement('canvas');t.width=dw;t.height=dh;const tx=t.getContext('2d',{willReadFrequently:true});tx.fillStyle='#fff';tx.fillRect(0,0,dw,dh);tx.imageSmoothingQuality='high';tx.drawImage(img,0,0,dw,dh);
