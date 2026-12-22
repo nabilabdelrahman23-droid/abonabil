@@ -194,7 +194,12 @@ function unitKg(p){const w=+p.weight_kg;if(w>0)return w;return /كجم|كيلو|
 function heavyWeight(){const ws=wholesaleCatIds();return Object.keys(cart).reduce((n,id)=>{const p=prod(id);return n+(p&&ws.has(p.category_id)?(+cart[id]||0)*unitKg(p):0)},0)}
 function wholesalePacks(kg){const rest=Math.max(kg-25,0);return Math.floor((rest+10)/25)}
 function deliveryBreakdown(area){const tier=deliveryTier(area),base=tier?DELIVERY_RATES[tier]:0,kg=Math.round(heavyWeight()*1000)/1000,packs=wholesalePacks(kg),extra=packs*10;return {tier,base,kg,packs,extra,total:base+extra}} const $=s=>document.querySelector(s),C=n=>(+(+n).toFixed(2)).toLocaleString('en');
-async function api(p,o={}){const hd={apikey:K,'Content-Type':'application/json'};const r=await fetch(U+p,{method:o.method||'GET',headers:hd,body:o.body?JSON.stringify(o.body):undefined});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}if(!r.ok){const e=new Error((j&&(j.message||j.msg||j.error_description))||r.status);e.status=r.status;throw e}return j}
+async function api(p,o={}){const get=!o.method||o.method==='GET',tries=get?3:1;let last;
+for(let a=0;a<tries;a++){const ac=get&&typeof AbortController!=='undefined'?new AbortController():null,tm=ac?setTimeout(()=>ac.abort(),12000):0;
+try{const hd={apikey:K,'Content-Type':'application/json'};const r=await fetch(U+p,{method:o.method||'GET',headers:hd,body:o.body?JSON.stringify(o.body):undefined,signal:ac?ac.signal:undefined});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}if(!r.ok){const e=new Error((j&&(j.message||j.msg||j.error_description))||r.status);e.status=r.status;throw e}return j}
+catch(e){last=e;if(e&&e.status&&e.status<500&&e.status!==408&&e.status!==429)throw e;if(a<tries-1)await new Promise(r=>setTimeout(r,700*(a+1)))}
+finally{if(tm)clearTimeout(tm)}}
+throw last}
 function h(t,a,...k){const e=document.createElement(t);for(const x in a||{}){const v=a[x];if(x==='class')e.className=v;else if(x==='value')e.value=v;else if(x.startsWith('on'))e[x]=v;else if(v!==false&&v!=null)e.setAttribute(x,v)}for(const c of k.flat())if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(c));return e}
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',Math.max(3500,String(m).length*70))}
 function errMsg(e){
@@ -218,7 +223,7 @@ function errMsg(e){
  return 'السيرفر رفض العملية. راجع البيانات وحاول مرة أخرى.';
 }
 let cats=[],prods=[],S={},cart={},info={},pay='cash',cur='all',q='',busy=false,cartStep=0;
-let pendingWebOrder=null;
+let pendingWebOrder=null;let catalogState='loading';
 try{
  cart=JSON.parse(localStorage.getItem('cart')||'{}');
  info=JSON.parse(localStorage.getItem('info')||'{}');
@@ -351,13 +356,15 @@ if(!t&&cur==='all'){const of=prods.filter(p=>p.available&&hasOffer(p));if(of.len
 if(!t){const seq=[];cats.filter(c=>cur==='all'||c.id===cur).forEach(c=>{const all=prods.filter(p=>p.category_id===c.id);if(!all.length)return;seq.push({c});all.forEach(p=>seq.push({p}))});
 if(!seq.length){L.append(h('p',{class:'empty'},'لا توجد منتجات'));return}
 /* تحميل تلقائي: أول 30 منتج، وكل ما العميل ينزل بيتحمل 30 كمان من غير ما يضغط على حاجة */
-let pos=0;const sent=h('div',{style:'grid-column:1/-1;text-align:center;color:var(--mut);padding:18px;font-size:13px'},'⬇️ جاري تحميل المزيد...');
+let pos=0;const sent=h('button',{type:'button',class:'sec',style:'grid-column:1/-1;justify-self:center;margin:14px auto;padding:12px 26px;font-size:14px;font-weight:800',onclick:()=>{fill(true)}},'⬇️ عرض المزيد من المنتجات');
 const more=()=>{let cnt=0;const frag=[];while(pos<seq.length&&cnt<PAGE){const x=seq[pos++];if(x.c)frag.push(h('h2',{},(x.c.icon+' '+x.c.name).trim()));else{frag.push(card(x.p));cnt++}}
  sent.before(...frag);if(pos>=seq.length){sent.remove();if(_io){_io.disconnect();_io=null}}};
-const fill=()=>{while(pos<seq.length&&sent.isConnected&&sent.getBoundingClientRect().top<innerHeight+1500)more()};
+const fill=force=>{if(force){more();return}while(pos<seq.length&&sent.isConnected&&sent.getBoundingClientRect().top<innerHeight+1500)more()};
 L.append(sent);more();
-if(pos<seq.length){if('IntersectionObserver' in window){_io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))fill()},{rootMargin:'1500px 0px'});_io.observe(sent);fill()}else{while(pos<seq.length)more()}}
+if(pos<seq.length){if('IntersectionObserver' in window){_io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))fill()},{rootMargin:'1500px 0px'});_io.observe(sent);fill()}else{while(pos<seq.length)more()}
+ const onS=()=>{if(!sent.isConnected){removeEventListener('scroll',onS);return}fill()};addEventListener('scroll',onS,{passive:true})}
 return}
+if(!prods.length){L.append(h('p',{class:'empty'},catalogState==='fail'?'المنتجات لسه ما اتحملتش. اضغط إعادة المحاولة وبعدها ابحث.':'لسه بنحمّل المنتجات.. استنى ثواني وهتظهر نتيجة البحث ⏳'));return}
 const r=searchProds(q);if(r.fuzzy)L.append(sugBox('مفيش نتيجة مطابقة تمامًا. تقصد:',r.list.slice(0,3).map(x=>x.p)));
 cats.forEach(c=>{const ps=r.list.filter(x=>x.p.category_id===c.id).map(x=>x.p);if(ps.length)L.append(h('h2',{},(c.icon+' '+c.name).trim()),...ps.map(card))});
 if(!r.list.length){const nb=nearProds(q);L.append(nb.length?sugBox('مفيش منتج مطابق للبحث. جرّب واحد من دول:',nb):h('div',{class:'sug'},h('div',{},'مفيش منتج مطابق للبحث. جرّب كلمة تانية.')))}}
@@ -491,12 +498,22 @@ if(cached&&Array.isArray(cached.c)&&Array.isArray(cached.p)&&Date.now()-(+cached
  cats=cached.c;prods=arOrd(cached.c,cached.p);if(cached.s)Object.assign(S,cached.s);sig0=JSON.stringify([cats,prods,cached.s||{}]);
  try{drawChips();drawList();drawBar();shown=true}catch(e){shown=false}
 }
-try{let sets=null;[cats,prods,sets]=await Promise.all([api('/rest/v1/categories?select=*&active=eq.true&order=sort.asc'),api('/rest/v1/products?select=*&price=gt.0&order=sort.asc,name.asc'),api('/rest/v1/settings?select=*').catch(()=>null)]);
+const boot=async()=>{let sets=null;[cats,prods,sets]=await Promise.all([api('/rest/v1/categories?select=*&active=eq.true&order=sort.asc'),api('/rest/v1/products?select=*&price=gt.0&order=sort.asc,name.asc'),api('/rest/v1/settings?select=*').catch(()=>null)]);
 try{(sets||[]).forEach(r=>S[r.key]=r.value)}catch(e){}
 prods=arOrd(cats,prods);
 try{localStorage.setItem(CK,JSON.stringify({t:Date.now(),c:cats,p:prods,s:S}))}catch(e){}
 if(!pendingWebOrder){Object.keys(cart).forEach(id=>{const p=prod(id);if(!p)delete cart[id];else if(cart[id]<minOf(p))cart[id]=minOf(p)});save()}
 if(!shown||JSON.stringify([cats,prods,S])!==sig0){drawChips();drawList()}
-drawBar()}catch(e){if(!shown)$('#list').replaceChildren(h('p',{class:'empty'},'تعذر تحميل المنتجات، حدّث الصفحة.'))}})();
+drawBar()};
+let running=false,loaded=false;
+const run=async()=>{if(running||loaded)return;running=true;catalogState='loading';const L=$('#list');
+ if(!shown)L.replaceChildren(h('p',{class:'empty'},'جاري التحميل...'));
+ const slow=setTimeout(()=>{if(!shown&&!loaded)L.replaceChildren(h('p',{class:'empty'},'النت بطيء شوية.. لسه بنحمّل المنتجات، ثواني ونكمل ⏳'))},7000);
+ try{await boot();loaded=true;catalogState='ok'}
+ catch(e){catalogState='fail';if(!shown)L.replaceChildren(h('div',{class:'empty'},h('p',{style:'margin:0 0 12px'},'تعذر تحميل المنتجات. اتأكد من الإنترنت وجرّب تاني.'),h('button',{type:'button',class:'go',onclick:run},'🔄 إعادة المحاولة')))}
+ finally{clearTimeout(slow);running=false}};
+addEventListener('online',()=>{if(!loaded)run()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!loaded&&!running)run()});
+run()})();
 $('#q').oninput=e=>{q=e.target.value;drawList()}; track('visit');
 </script></body></html>
