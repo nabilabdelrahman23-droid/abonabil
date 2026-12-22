@@ -202,8 +202,8 @@ function sendRawbt(canvases){
   const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,W,H);x.imageSmoothingQuality='high';
   let yy=0;canvases.forEach((b,i)=>{x.drawImage(b,0,yy,W,hs[i]);yy+=hs[i]+GAP});
   const px=x.getImageData(0,0,W,H).data,bpr=W/8,out=[0x1B,0x40];
-  for(let y0=0;y0<H;y0+=64){
-   const hh=Math.min(64,H-y0);
+  for(let y0=0;y0<H;y0+=240){
+   const hh=Math.min(240,H-y0);
    out.push(0x1D,0x76,0x30,0,bpr&255,bpr>>8,hh&255,hh>>8);
    for(let y=y0;y<y0+hh;y++)for(let bx=0;bx<bpr;bx++){let v=0;for(let k=0;k<8;k++){const i=(y*W+bx*8+k)*4;if(px[i]*0.3+px[i+1]*0.59+px[i+2]*0.11<190)v|=0x80>>k}out.push(v)}
   }
@@ -277,11 +277,12 @@ if(img.naturalWidth){const lw=paperW()==='58'?210:200,lh=Math.round(lw*img.natur
  /* الطابعة بتطبع على عرض 576 (أو 384 للورق 58) نقطة، والصورة بتتصغّر من 1152. بنعمل ديذرنج على أبعاد الطباعة الفعلية وبعدين نكبّرها بعدد صحيح عشان النقط متتبهدلش */
  const pw=paperW()==='58'?384:576,k=Math.round(W*S/pw),dw=Math.max(40,Math.round(lw*pw/W)),dh=Math.round(dw*img.naturalHeight/img.naturalWidth);
  const t=document.createElement('canvas');t.width=dw;t.height=dh;const tx=t.getContext('2d',{willReadFrequently:true});tx.fillStyle='#fff';tx.fillRect(0,0,dw,dh);tx.imageSmoothingQuality='high';tx.drawImage(img,0,0,dw,dh);
- const id=tx.getImageData(0,0,dw,dh),p=id.data,g=new Float32Array(dw*dh);
- for(let i=0;i<g.length;i++){let v=p[i*4]*0.3+p[i*4+1]*0.59+p[i*4+2]*0.11;v=(v-20)*1.18;g[i]=v<0?0:v>255?255:v}
- for(let yy=0;yy<dh;yy++)for(let xx=0;xx<dw;xx++){const i=yy*dw+xx,o=g[i],n=o<128?0:255,e=o-n;g[i]=n;
-  if(xx+1<dw)g[i+1]+=e*7/16;if(yy+1<dh){if(xx>0)g[i+dw-1]+=e*3/16;g[i+dw]+=e*5/16;if(xx+1<dw)g[i+dw+1]+=e*1/16}}
- for(let i=0;i<g.length;i++){const v=g[i]<128?0:255;p[i*4]=p[i*4+1]=p[i*4+2]=v;p[i*4+3]=255}
+ const id=tx.getImageData(0,0,dw,dh),p=id.data,g=new Float32Array(dw*dh),bl=new Float32Array(dw*dh),tm=new Float32Array(dw*dh);
+ for(let i=0;i<g.length;i++)g[i]=p[i*4]*0.3+p[i*4+1]*0.59+p[i*4+2]*0.11;
+ /* تحديد الحواف (unsharp) ثم قطع حاد أبيض/أسود: من غير ديذرنج عشان بيانات الطباعة تفضل منتظمة زي الأول */
+ const R=2;for(let yy=0;yy<dh;yy++){let sum=0,n=0;for(let xx=-R;xx<=R;xx++)if(xx>=0&&xx<dw){sum+=g[yy*dw+xx];n++}for(let xx=0;xx<dw;xx++){tm[yy*dw+xx]=sum/n;const ax=xx+R+1,rx=xx-R;if(ax<dw){sum+=g[yy*dw+ax];n++}if(rx>=0){sum-=g[yy*dw+rx];n--}}}
+ for(let xx=0;xx<dw;xx++){let sum=0,n=0;for(let yy=-R;yy<=R;yy++)if(yy>=0&&yy<dh){sum+=tm[yy*dw+xx];n++}for(let yy=0;yy<dh;yy++){bl[yy*dw+xx]=sum/n;const ay=yy+R+1,ry=yy-R;if(ay<dh){sum+=tm[ay*dw+xx];n++}if(ry>=0){sum-=tm[ry*dw+xx];n--}}}
+ for(let i=0;i<g.length;i++){const v=g[i]+1.4*(g[i]-bl[i]);const q=v<120?0:255;p[i*4]=p[i*4+1]=p[i*4+2]=q;p[i*4+3]=255}
  tx.putImageData(id,0,0);x.save();x.imageSmoothingEnabled=false;const lx=Math.round((W-dw*k/S)/2);x.drawImage(t,lx,y,dw*k/S,dh*k/S);x.restore()}y+=lh+4}
 hr();text('إيصال طلب رقم #'+o.order_no,28,true,'c');text(d,19,false,'c');hr();
 text('الاسم: '+o.customer_name,22);text('الموبايل: '+o.phone,22);text('العنوان: '+o.address,22);hr();
