@@ -202,8 +202,8 @@ function sendRawbt(canvases){
   const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,W,H);x.imageSmoothingQuality='high';
   let yy=0;canvases.forEach((b,i)=>{x.drawImage(b,0,yy,W,hs[i]);yy+=hs[i]+GAP});
   const px=x.getImageData(0,0,W,H).data,bpr=W/8,out=[0x1B,0x40,0x1B,0x40];
-  for(let y0=0;y0<H;y0+=240){
-   const hh=Math.min(240,H-y0);
+  for(let y0=0;y0<H;y0+=32){
+   const hh=Math.min(32,H-y0);
    out.push(0x1D,0x76,0x30,0,bpr&255,bpr>>8,hh&255,hh>>8);
    for(let y=y0;y<y0+hh;y++)for(let bx=0;bx<bpr;bx++){let v=0;for(let k=0;k<8;k++){const i=(y*W+bx*8+k)*4;if(px[i]*0.3+px[i+1]*0.59+px[i+2]*0.11<190)v|=0x80>>k}out.push(v)}
   }
