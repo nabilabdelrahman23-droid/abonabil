@@ -281,7 +281,7 @@ function card(p){const off=hasOffer(p),sv=off?Math.round((+p.old_price-+p.price)
 function norm(s){return String(s||'').toLocaleLowerCase('ar').replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').trim()}
 /* ---- Meta Pixel: حط رقم البيكسل بين علامتي التنصيص ---- */
 const PIXEL_ID='2341024356746755';
-const pixOff=()=>{try{return !!localStorage.getItem('noTrack')||/bot|crawl|spider|headless|lighthouse|preview/i.test(navigator.userAgent)||/[?&]notrack/.test(location.search)}catch(e){return false}};
+const pixOff=()=>{try{return /bot|crawl|spider|headless|lighthouse|preview/i.test(navigator.userAgent)||/[?&]notrack/.test(location.search)}catch(e){return false}};
 if(PIXEL_ID&&!pixOff()){!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init',PIXEL_ID);fbq('track','PageView')}
 function fb(ev,data,opts){try{if(window.fbq)fbq('track',ev,data||{},opts||{})}catch(e){}}
 let checkoutSent=false;
