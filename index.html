@@ -405,7 +405,7 @@ const RAM_GROUPS=[
  {id:'yam',ord:1,name:'🌙 ياميش ومكسرات',ph:['عين جمل','قمر الدين'],w:['ياميش','زبيب','مشمش','تين','برقوق','خوخ','كاجو','فستق','فسدق','لوز','بندق','بقان','مكسرات','جوز']}
 ];
 function ramGroup(p){const tk=toks(p.name),j=tk.join(' ');for(const g of RAM_GROUPS){if(g.ph.some(x=>j.includes(toks(x).join(' '))))return g;if(g.w.some(x=>{const k=toks(x).join('');return k&&tk.some(t=>t===k||(k.length>=4&&t.startsWith(k)))}))return g}return null}
-function ramGroups(){const m=new Map();for(const p of prods){if(!p.available||!(+p.price>0))continue;const g=ramGroup(p);if(!g)continue;if(!m.has(g.id))m.set(g.id,{g,ps:[]});m.get(g.id).ps.push(p)}return [...m.values()].sort((a,b)=>a.g.ord-b.g.ord)}
+function ramGroups(){const m=new Map(),act=new Set(cats.map(c=>c.id));for(const p of prods){if(!p.available||!(+p.price>0)||!act.has(p.category_id))continue;const g=ramGroup(p);if(!g)continue;if(!m.has(g.id))m.set(g.id,{g,ps:[]});m.get(g.id).ps.push(p)}return [...m.values()].sort((a,b)=>a.g.ord-b.g.ord)}
 const ramCount=()=>ramGroups().reduce((n,x)=>n+x.ps.length,0);
 function goRam(){cur='ram';drawChips();drawList();const s=$('#stk');if(s)window.scrollTo({top:Math.max(0,s.offsetTop-6),behavior:'smooth'})}
 function drawRamBar(){const b=$('#rambar');if(!b)return;if(!ramOn()){b.replaceChildren();return}
