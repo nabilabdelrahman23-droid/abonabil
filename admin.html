@@ -966,7 +966,11 @@ async function deliveryView(){
 /* ---- settings ---- */
 async function setView(){const v=$('#v');let rows=[];try{rows=await A('/rest/v1/settings?select=*')}catch(e){return v.replaceChildren(h('div',{class:'card'},'جدول الإعدادات غير موجود. شغّل كود الإعدادات في Supabase (SQL Editor) ثم حدّث الصفحة.'))}
 const o={};rows.forEach(r=>o[r.key]=r.value);
-v.replaceChildren(h('div',{class:'card'},inp(o,'whatsapp','رقم واتساب المحل (بالصيغة الدولية بدون +، مثال 201012345678)','tel'),inp(o,'instapay','عنوان انستاباي أو الرقم المرتبط'),inp(o,'instaName','اسم صاحب حساب انستاباي (اختياري)'),
+let ramOn=String(o.ramadan||'').trim().toLowerCase()==='on';
+const ramBtn=h('button',{class:'go',style:'width:100%'}),ramMsg=h('p',{class:'mut',style:'margin:8px 0 0'});
+const ramPaint=()=>{ramBtn.textContent=ramOn?'⏸️ إيقاف الطابع الرمضاني':'🌙 تشغيل الطابع الرمضاني';ramMsg.textContent=ramOn?'الحالة: شغال دلوقتي عند العملاء (شريط رمضان + قسم ياميش رمضان + الشكل الرمضاني).':'الحالة: مقفول. الموقع بيظهر للعملاء بشكله العادي.'};
+ramBtn.onclick=async()=>{ramBtn.disabled=true;try{const nv=!ramOn;await A('/rest/v1/settings?on_conflict=key',{method:'POST',prefer:'resolution=merge-duplicates',body:[{key:'ramadan',value:nv?'on':'off'}]});ramOn=nv;SET.ramadan=nv?'on':'off';ramPaint();toast(nv?'تم تشغيل الطابع الرمضاني':'تم إيقاف الطابع الرمضاني')}catch(e){toast('تعذر الحفظ: '+errMsg(e))}ramBtn.disabled=false};ramPaint();
+v.replaceChildren(h('div',{class:'card'},h('h3',{},'🌙 الطابع الرمضاني'),h('p',{class:'mut',style:'margin:0 0 10px'},'أضف منتجات رمضان الأول، وبعدين شغّل الطابع من هنا. التغيير بيظهر عند العملاء من غير ما ترفع أي ملف.'),ramBtn,ramMsg),h('div',{class:'card'},inp(o,'whatsapp','رقم واتساب المحل (بالصيغة الدولية بدون +، مثال 201012345678)','tel'),inp(o,'instapay','عنوان انستاباي أو الرقم المرتبط'),inp(o,'instaName','اسم صاحب حساب انستاباي (اختياري)'),
 h('button',{class:'go',onclick:async()=>{try{await A('/rest/v1/settings?on_conflict=key',{method:'POST',prefer:'resolution=merge-duplicates',body:['whatsapp','instapay','instaName'].map(k=>({key:k,value:String(o[k]||'')}))});Object.assign(SET,o);toast('تم الحفظ')}catch(e){toast('تعذر الحفظ: '+errMsg(e))}}},'💾 حفظ')))}
 setInterval(()=>{if(S&&tab==='orders'&&!document.hidden&&!document.querySelector('details[open]')&&ordersView.reload)ordersView.reload().catch(()=>{})},60000);
 S?start():loginView();
