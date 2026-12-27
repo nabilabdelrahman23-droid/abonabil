@@ -174,7 +174,7 @@ function loginView(){$('#out').style.display='none';const o={email:'',password:'
 $('#app').replaceChildren(h('div',{class:'card'},h('h3',{},'تسجيل دخول المشرف'),inp(o,'email','الإيميل','email'),inp(o,'password','الباسورد','password'),m,
 h('button',{class:'go',style:'width:100%',onclick:async()=>{try{keep(await raw('/auth/v1/token?grant_type=password',{method:'POST',body:o}));start()}catch(e){m.textContent='بيانات الدخول غير صحيحة'}}},'دخول')))}
 async function start(){try{const a=await A('/rest/v1/admins?select=user_id');if(!a||!a.length){keep(null);loginView();return toast('الحساب ده مش مشرف')}}catch(e){keep(null);return loginView()}
-$('#out').style.display='';$('#out').onclick=()=>{keep(null);loginView()};cats=await A('/rest/v1/categories?select=*&order=sort.asc');draw();loadSet();updBest(false);if(!window.__poll)window.__poll=setInterval(()=>{if(S&&!document.hidden)refreshNew()},45000)}
+$('#out').style.display='';$('#out').onclick=()=>{keep(null);loginView()};cats=await A('/rest/v1/categories?select=*&order=sort.asc');draw();loadSet();loadAreas();updBest(false);if(!window.__poll)window.__poll=setInterval(()=>{if(S&&!document.hidden)refreshNew()},45000)}
 const payMap=new Map(),isCash=n=>payMap.get(n)!=='instapay';
 async function loadPayMap(nos){const miss=[...new Set(nos)].filter(n=>n!=null&&!payMap.has(n));if(!miss.length)return;try{const r=await A('/rest/v1/orders?select=order_no,payment_method&order_no=in.('+miss.join(',')+')&limit=1000');r.forEach(x=>payMap.set(x.order_no,x.payment_method))}catch(e){}}
 async function loadSet(){try{(await A('/rest/v1/settings?select=*')).forEach(r=>SET[r.key]=r.value)}catch(e){}}
@@ -370,6 +370,14 @@ const ZONE_AREAS={
  medium:['منطقة جيهان','منطقة محمد فتحي','منطقة المدير','منطقة الحوار','منطقة الشيخة عائشة','منطقة العباسي','شارع البحر','المشاية السفلية','سور المحطة','منطقة الحسينية','شارع بورسعيد','شارع الجيش','مدينة مبارك','شارع الجمهورية'],
  far:['جديلة','توريل','قولونجيل','طلخا','ميت خميس','السريع','سندوب','الموقف الجديد']
 };const ZONE_LABEL={near:'قريب',medium:'متوسط',far:'بعيد'};let oz='';
+/* مناطق التوصيل من جدول delivery_areas (احتياطي: القايمة القديمة) */
+let DAREAS=Object.entries(ZONE_AREAS).flatMap(([k,l])=>l.map(n=>({name:n,fee:k==='near'?30:40})));
+async function loadAreas(){try{const r=await A('/rest/v1/delivery_areas?select=name,fee&active=eq.true&order=sort.asc');if(Array.isArray(r)&&r.length)DAREAS=r.map(x=>({name:x.name,fee:+x.fee}))}catch(e){}}
+const anorm=t=>sqn(t).replace(/[^\u0621-\u064A0-9a-z]+/g,' ').trim();
+const acore=n=>anorm(n).replace(/^(منطقه|شارع|مدينه)\s+/,'');
+function areaWarn(o){const sel=DAREAS.find(x=>anorm(x.name)===anorm(o.delivery_area));if(!sel)return null;const w=' '+anorm(o.address)+' ';
+ const hit=n=>{const c=acore(n);if(c.length<3)return false;return new RegExp('(?:^|\\s)[بلوف]?'+c.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=\\s|$)').test(w)};
+ if(hit(sel.name))return null;return DAREAS.filter(x=>x.name!==sel.name&&+x.fee>+sel.fee&&hit(x.name)).sort((a,b)=>b.fee-a.fee)[0]||null}
 let od='',lastNew=null,actx=null,bulkBox=null,bulkUI={};
 const bulkSel=new Set(),bulkMap=new Map();
 document.addEventListener('pointerdown',()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}});
@@ -534,9 +542,10 @@ const qa=h('div',{class:'qa',onclick:e=>e.stopPropagation()},
  h('a',{class:'sec',href:'tel:'+(o.phone||'').replace(/[^0-9+]/g,'')},'📞 اتصال'),
  h('a',{class:'sec',target:'_blank',rel:'noopener',href:'https://wa.me/'+wa(o.phone)+'?text='+encodeURIComponent(waMsgFor(o))},'💬 واتساب'));
 el=h('details',{class:'card'+(nw?' new':'')},h('summary',{},ck,h('span',{style:'flex:1;min-width:0'},h('b',{},'#'+o.order_no+' — '+o.customer_name),h('div',{class:'mut'},'📞 '+o.phone),h('div',{class:'mut'},new Date(o.created_at).toLocaleString('ar-EG'))),h('span',{},h('span',{class:'badge st-'+String(o.status||'').replace(/[^a-z0-9_-]/gi,'')+(nw?' new':'')},ST[o.status]||o.status),h('div',{},C(ship?ship.grand:o.total)+' ج.م')),qa),
-h('div',{},h('p',{},'📞 '+o.phone),h('p',{},'📍 '+o.address),ship&&ship.area&&h('p',{},'🗺️ منطقة التوصيل: '+ship.area),o.notes&&h('p',{},'📝 '+o.notes),h('p',{},'💳 '+PAY[o.payment_method]+(hasPay?(o.payment_received?' • ✅ التحويل وصل':' • ⚠️ التحويل لم يصل بعد'):'')+' • المصدر: '+(o.source==='web'?'الموقع':'واتساب')),
+h('div',{},h('p',{},'📞 '+o.phone),h('p',{},'📍 '+o.address),ship&&ship.area&&h('p',{},'🗺️ منطقة التوصيل: '+ship.area),(()=>{const w=areaWarn(o);return w?h('div',{class:'note',style:'background:#fff1ef;border-color:#efb8b3;color:#8a2a22'},'⚠️ العنوان فيه "'+w.name+'" (توصيل '+C(w.fee)+' جنيه) لكن المنطقة المسجلة "'+(o.delivery_area||'')+'" — راجع العميل قبل التجهيز.',['pending_delivery_fee','confirmed','preparing','ready_for_delivery'].includes(o.status)?h('button',{class:'sec',style:'margin-top:6px;width:100%',onclick:()=>openDeliveryEdit(o,w.name)},'🗺️ تصحيح المنطقة إلى '+w.name):null):null})(),o.notes&&h('p',{},'📝 '+o.notes),h('p',{},'💳 '+PAY[o.payment_method]+(hasPay?(o.payment_received?' • ✅ التحويل وصل':' • ⚠️ التحويل لم يصل بعد'):'')+' • المصدر: '+(o.source==='web'?'الموقع':'واتساب')),
 ...o.order_items.map(i=>h('div',{class:'line'},i.name+' × '+C(i.qty)+' '+i.unit+' = '+C(i.line_total)+' ج.م')),h('p',{},'إجمالي المنتجات: '+C(o.subtotal)+' ج.م'),
 ship?h('div',{class:'note'},'🚚 إجمالي التوصيل: '+C(ship.total)+' جنيه — الإجمالي شامل التوصيل: '+C(ship.grand)+' جنيه'):h('p',{class:'mut'},'🚚 لم تُسجل تفاصيل التوصيل لهذا الطلب.'),h('div',{class:'row'},...(['pending_delivery_fee','confirmed'].includes(o.status)?[h('button',{class:'go',onclick:()=>editRegularOrder(o)},'✏️ تعديل الطلب')]:[]),
+  ...(o.delivery_area&&['pending_delivery_fee','confirmed','preparing','ready_for_delivery'].includes(o.status)?[h('button',{class:'sec',onclick:()=>openDeliveryEdit(o)},'🗺️ تعديل التوصيل')]:[]),
   h('button',{class:'go',onclick:()=>rawbtPrint(o)},'🖨️ طباعة'),
   h('button',{class:'sec',onclick:()=>openReceiptImage(o)},'🧾 صورة الإيصال'),
   h('button',{class:'go',onclick:()=>openPickList(o)},'🧺 قايمة التجهيز')),
@@ -964,13 +973,48 @@ async function deliveryView(){
  await Promise.all([loadAgents(),loadReady(),loadTrips()]);
 }
 /* ---- settings ---- */
+
+
+/* ---- تعديل منطقة ورسوم التوصيل لطلب ---- */
+function openDeliveryEdit(o,suggest){
+ const cur=o.delivery_area||'',list=DAREAS.slice();if(cur&&!list.some(x=>anorm(x.name)===anorm(cur)))list.unshift({name:cur,fee:Number(o.delivery_base_fee)||0});
+ const sel=h('select',{style:'width:100%'},list.map(x=>h('option',{value:x.name},x.name+' — '+C(x.fee)+' جنيه')));sel.value=suggest||cur;
+ const fee=h('input',{type:'number',inputmode:'decimal',placeholder:'اتركه فاضي لاستخدام سعر المنطقة',style:'width:100%'});
+ const sh=openSheet('🗺️ تعديل التوصيل — طلب #'+o.order_no,
+  h('div',{class:'note'},'الحالي: '+(cur||'—')+' • التوصيل الأساسي '+C(o.delivery_base_fee||0)+' جنيه • إجمالي التوصيل '+C(o.delivery_fee||0)+' جنيه'),
+  h('label',{},'المنطقة',sel),h('label',{},'سعر توصيل مخصص (اختياري)',fee),
+  h('p',{class:'mut'},'زيادة الجملة (لو فيه) بتتحسب تلقائي فوق السعر الأساسي. اتصل بالعميل وأخبره بالرسوم الجديدة قبل التجهيز.'),
+  h('button',{class:'go',style:'width:100%',onclick:async()=>{const f=fee.value.trim();let body={p_order_no:o.order_no,p_area:sel.value};if(f!==''){const n=Number(sqn(f).replace(/\s/g,''));if(!isFinite(n)||n<0)return toast('اكتب سعر صحيح');body.p_base_fee=n}
+   try{const r=await rpcCall('admin_set_order_delivery',body);sh.close();toast('تم التعديل • التوصيل '+C(r.delivery_fee)+' • الإجمالي '+C(r.total)+' ج.م');if(ordersView.reload)ordersView.reload()}catch(e){toast('تعذر التعديل: '+errMsg(e))}}},'💾 حفظ'));
+}
+/* ---- مناطق التوصيل وأسعارها ---- */
+function areasCard(){
+ const box=h('div',{class:'card'},h('h3',{},'🚚 مناطق التوصيل وأسعارها')),list=h('div'),info=h('p',{class:'mut',style:'margin:0 0 8px'});let rows=[];
+ const num=v=>Number(sqn(v).replace(/\s/g,''));
+ const render=()=>{info.textContent=rows.length?'عدّل الاسم أو السعر أو اخفي المنطقة، واضغط 💾 جنب المنطقة. الطلبات الجديدة بس هي اللي بتتأثر بالسعر الجديد.':'';
+  list.replaceChildren(...rows.map(r=>{
+   const nm=h('input',{value:r.name,style:'flex:1;min-width:120px;margin:0'}),fee=h('input',{type:'number',inputmode:'decimal',value:r.fee,style:'width:76px;margin:0'}),on=h('input',{type:'checkbox'});on.checked=!!r.active;
+   const sv=h('button',{class:'go sm',onclick:async()=>{const n=nm.value.trim(),f=num(fee.value);if(!n||!isFinite(f)||f<0)return toast('اكتب اسم المنطقة وسعر صحيح');
+    try{await A('/rest/v1/delivery_areas?id=eq.'+r.id,{method:'PATCH',prefer:'return=minimal',body:{name:n,fee:f,active:on.checked}});Object.assign(r,{name:n,fee:f,active:on.checked});toast('تم الحفظ');loadAreas()}catch(e){toast('تعذر الحفظ: '+errMsg(e))}}},'💾');
+   return h('div',{class:'row',style:'gap:6px;align-items:center;margin:6px 0'+(r.active?'':';opacity:.55')},nm,fee,h('label',{style:'display:flex;gap:4px;align-items:center;margin:0;font-size:12px;white-space:nowrap'},on,'ظاهرة'),sv)}))};
+ const an=h('input',{placeholder:'اسم منطقة جديدة',style:'flex:1;min-width:130px;margin:0'}),af=h('input',{type:'number',inputmode:'decimal',placeholder:'السعر',style:'width:76px;margin:0'});
+ const add=h('button',{class:'go',onclick:async()=>{const n=an.value.trim(),f=num(af.value);if(!n||!isFinite(f)||f<0)return toast('اكتب اسم المنطقة وسعرها');
+  if(rows.some(r=>anorm(r.name)===anorm(n)))return toast('المنطقة دي موجودة قبل كده');
+  try{const r=await A('/rest/v1/delivery_areas',{method:'POST',prefer:'return=representation',body:{name:n,fee:f,active:true,sort:(rows.reduce((m,x)=>Math.max(m,+x.sort||0),0)+1)}});rows.push(r[0]);an.value='';af.value='';render();loadAreas();toast('تمت إضافة المنطقة')}catch(e){toast('تعذرت الإضافة: '+errMsg(e))}}},'➕ إضافة');
+ const bulk=h('button',{class:'sec',style:'width:100%;margin-top:8px',onclick:async()=>{const v=prompt('اكتب المبلغ اللي هيتضاف على سعر كل المناطق الظاهرة (مثال: 5 للزيادة، أو -5 للخصم)');if(v===null)return;const d=num(v);
+  if(!isFinite(d)||d===0)return toast('اكتب رقم صحيح');const act=rows.filter(r=>r.active);if(!act.length)return;
+  if(!confirm((d>0?'زيادة ':'خصم ')+Math.abs(d)+' جنيه على '+act.length+' منطقة؟'))return;
+  try{for(const r of act){const f=Math.max(0,+r.fee+d);await A('/rest/v1/delivery_areas?id=eq.'+r.id,{method:'PATCH',prefer:'return=minimal',body:{fee:f}});r.fee=f}render();loadAreas();toast('تم تعديل الأسعار')}catch(e){render();toast('تعذر إكمال التعديل: '+errMsg(e))}}},'± تعديل كل الأسعار بمبلغ واحد');
+ box.append(info,list,h('div',{class:'row',style:'gap:6px;align-items:center;margin-top:8px'},an,af,add),bulk);
+ (async()=>{try{rows=await A('/rest/v1/delivery_areas?select=*&order=sort.asc,name.asc');render()}catch(e){list.replaceChildren(h('p',{class:'mut'},'جدول المناطق لسه ما اتعملش. شغّل كود إنشاء الجدول في Supabase (SQL Editor) وحدّث الصفحة.'))}})();
+ return box}
 async function setView(){const v=$('#v');let rows=[];try{rows=await A('/rest/v1/settings?select=*')}catch(e){return v.replaceChildren(h('div',{class:'card'},'جدول الإعدادات غير موجود. شغّل كود الإعدادات في Supabase (SQL Editor) ثم حدّث الصفحة.'))}
 const o={};rows.forEach(r=>o[r.key]=r.value);
 let ramOn=String(o.ramadan||'').trim().toLowerCase()==='on';
 const ramBtn=h('button',{class:'go',style:'width:100%'}),ramMsg=h('p',{class:'mut',style:'margin:8px 0 0'});
 const ramPaint=()=>{ramBtn.textContent=ramOn?'⏸️ إيقاف الطابع الرمضاني':'🌙 تشغيل الطابع الرمضاني';ramMsg.textContent=ramOn?'الحالة: شغال دلوقتي عند العملاء (شريط رمضان + قسم ياميش رمضان + الشكل الرمضاني).':'الحالة: مقفول. الموقع بيظهر للعملاء بشكله العادي.'};
 ramBtn.onclick=async()=>{ramBtn.disabled=true;try{const nv=!ramOn;await A('/rest/v1/settings?on_conflict=key',{method:'POST',prefer:'resolution=merge-duplicates',body:[{key:'ramadan',value:nv?'on':'off'}]});ramOn=nv;SET.ramadan=nv?'on':'off';ramPaint();toast(nv?'تم تشغيل الطابع الرمضاني':'تم إيقاف الطابع الرمضاني')}catch(e){toast('تعذر الحفظ: '+errMsg(e))}ramBtn.disabled=false};ramPaint();
-v.replaceChildren(h('div',{class:'card'},h('h3',{},'🌙 الطابع الرمضاني'),h('p',{class:'mut',style:'margin:0 0 10px'},'أضف منتجات رمضان الأول، وبعدين شغّل الطابع من هنا. التغيير بيظهر عند العملاء من غير ما ترفع أي ملف.'),ramBtn,ramMsg),h('div',{class:'card'},inp(o,'whatsapp','رقم واتساب المحل (بالصيغة الدولية بدون +، مثال 201012345678)','tel'),inp(o,'instapay','عنوان انستاباي أو الرقم المرتبط'),inp(o,'instaName','اسم صاحب حساب انستاباي (اختياري)'),
+v.replaceChildren(areasCard(),h('div',{class:'card'},h('h3',{},'🌙 الطابع الرمضاني'),h('p',{class:'mut',style:'margin:0 0 10px'},'أضف منتجات رمضان الأول، وبعدين شغّل الطابع من هنا. التغيير بيظهر عند العملاء من غير ما ترفع أي ملف.'),ramBtn,ramMsg),h('div',{class:'card'},inp(o,'whatsapp','رقم واتساب المحل (بالصيغة الدولية بدون +، مثال 201012345678)','tel'),inp(o,'instapay','عنوان انستاباي أو الرقم المرتبط'),inp(o,'instaName','اسم صاحب حساب انستاباي (اختياري)'),
 h('button',{class:'go',onclick:async()=>{try{await A('/rest/v1/settings?on_conflict=key',{method:'POST',prefer:'resolution=merge-duplicates',body:['whatsapp','instapay','instaName'].map(k=>({key:k,value:String(o[k]||'')}))});Object.assign(SET,o);toast('تم الحفظ')}catch(e){toast('تعذر الحفظ: '+errMsg(e))}}},'💾 حفظ')))}
 setInterval(()=>{if(S&&tab==='orders'&&!document.hidden&&!document.querySelector('details[open]')&&ordersView.reload)ordersView.reload().catch(()=>{})},60000);
 S?start():loginView();
