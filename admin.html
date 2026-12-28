@@ -641,9 +641,23 @@ async function editRequestedOrder(r){
  }catch(e){v.replaceChildren(h('button',{class:'sec sm',onclick:()=>requestsView()},'→ رجوع'),h('div',{class:'card'},'تعذر فتح طلب التعديل: '+errMsg(e)))}
 }
 /* ---- products ---- */
-async function upImg(file){const bm=await createImageBitmap(file),k=Math.min(1,600/Math.max(bm.width,bm.height)),cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);
-const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.8)),n=crypto.randomUUID()+'.jpg';
-const r=await fetch(U+'/storage/v1/object/products/'+n,{method:'POST',headers:{apikey:K,Authorization:'Bearer '+await tok(),'Content-Type':'image/jpeg'},body:blob});if(!r.ok)throw new Error('upload');return U+'/storage/v1/object/public/products/'+n}
+/* الصور: أصغر حجم وبتتحفظ على موبايل الزبون سنة (اسم كل صورة جديد فمفيش مشكلة تحديث) */
+async function shrinkImg(file){const bm=await createImageBitmap(file),k=Math.min(1,400/Math.max(bm.width,bm.height)),cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(bm,0,0,cv.width,cv.height);
+return new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('image')),'image/jpeg',.72))}
+const UPL='https://abonabil-upload.nabilabdelrahman23.workers.dev',IMG='https://images.abonabil.com/';
+async function putImg(blob){const r=await fetch(UPL,{method:'POST',headers:{Authorization:'Bearer '+await tok(),'Content-Type':'image/jpeg'},body:await shrinkToJpeg(blob)});if(!r.ok)throw new Error('upload');return (await r.json()).url}
+const shrinkToJpeg=async b=>b.type==='image/jpeg'?b:shrinkImg(b);
+async function upImg(file){return putImg(await shrinkImg(file))}
+/* تصغير الصور القديمة مرة واحدة. الصور القديمة نفسها مش بتتمسح */
+async function shrinkAll(btn){if(!confirm('نقل كل صور المنتجات القديمة على Cloudflare؟ سيب الصفحة مفتوحة لحد ما يخلص.'))return;btn.disabled=true;
+let done=0,fail=0,before=0,after=0;const made=new Map();
+try{const all=await A(PQ),todo=all.filter(p=>p.image_url&&p.image_url.includes('/storage/v1/object/public/products/'));
+for(const p of todo){btn.textContent='جاري النقل '+(done+fail+1)+' من '+todo.length;
+try{let url=made.get(p.image_url);if(!url){const r=await fetch(p.image_url);if(!r.ok)throw new Error('load');const old=await r.blob(),sm=await shrinkImg(old),best=sm.size<old.size?sm:old;url=await putImg(best);made.set(p.image_url,url);before+=old.size;after+=best.size}
+await A('/rest/v1/products?id=eq.'+p.id,{method:'PATCH',body:{image_url:url}});done++}catch(e){fail++}}
+prodsCache=null;alert('خلصنا: '+done+' صورة اتنقلت'+(fail?'، و'+fail+' فشلت (دوس الزرار تاني)':'')+(before?'. الحجم قل '+Math.round((1-after/before)*100)+'%':''))}
+catch(e){alert('حصل خطأ: '+errMsg(e))}
+btn.disabled=false;btn.textContent='🚚 انقل الصور القديمة'}
 let pq='',pf='all';
 const catName=id=>(cats.find(c=>c.id===id)||{}).name||'';
 const hasMode=()=>cats.some(c=>'sort_mode' in c),isAlpha=id=>{const c=cats.find(x=>x.id===id);return !c||c.sort_mode!=='manual'};
@@ -776,7 +790,7 @@ cnt.textContent=list.length+' منتج (من '+ps.length+')';L.replaceChildren(.
 si.setAttribute('type','search');si.setAttribute('enterkeyhint','search');si.setAttribute('autocomplete','off');const rd=debounce(render,120);si.oninput=()=>{pq=si.value;rd()};
 const newProd=()=>{if(!cats.length)return toast('أضف قسمًا أولًا');const c0=pc==='all'?cats[0].id:pc;editProd({category_id:c0,name:'',description:'',price:0,unit:'كجم',step:0.25,min_qty:0,weight_kg:0,image_url:null,available:false,sort:(ps.filter(x=>x.category_id===c0).reduce((m,x)=>Math.max(m,+x.sort||0),0)+10)},()=>reload())};
 const leave=fn=>()=>{psel.clear();updBar();fn()};
-v.replaceChildren(h('label',{},'',si),h('p',{class:'help'},'التعديلات هنا تُحفظ في قاعدة البيانات وتظهر على الموقع. تغيير بيانات المنتج لا يحذف صورته؛ حذف الصورة يتم فقط من زر حذف الصورة داخل التعديل.'),h('div',{class:'row'},h('label',{},'',cs),h('label',{},'',fs)),
+v.replaceChildren(h('label',{},'',si),h('p',{class:'help'},'التعديلات هنا تُحفظ في قاعدة البيانات وتظهر على الموقع. تغيير بيانات المنتج لا يحذف صورته؛ حذف الصورة يتم فقط من زر حذف الصورة داخل التعديل.'),h('button',{class:'sec',style:'width:100%;margin-bottom:8px',onclick:e=>shrinkAll(e.currentTarget)},'🚚 انقل الصور القديمة'),h('div',{class:'row'},h('label',{},'',cs),h('label',{},'',fs)),
 h('button',{class:'go',style:'width:100%;margin:4px 0',onclick:newProd},'+ منتج جديد'),quickAdd(),descTools(),
 h('div',{class:'row',style:'margin:0 0 4px'},h('button',{class:'sec',style:'flex:1',onclick:leave(()=>{tab='cats';draw()})},'🗂️ الأقسام'),h('button',{class:'sec',style:'flex:1',onclick:leave(()=>reorderView().catch(e=>toast(errMsg(e))))},'↕ ترتيب منتجات القسم'),h('button',{class:'sec',style:'flex:1',onclick:alphaAll},'🔤 أبجدي لكل الأقسام'),h('button',{class:'sec',style:'flex:1',onclick:()=>updBest(true)},'🔥 تحديث الأكثر طلبًا')),
 h('div',{class:'row',style:'justify-content:space-between;align-items:center;margin:4px 0'},cnt,h('button',{class:'sec sm',onclick:()=>{shown.forEach(p=>psel.add(p.id));render()}},'☑️ تحديد كل المعروض')),L);
