@@ -642,12 +642,12 @@ async function editRequestedOrder(r){
 }
 /* ---- products ---- */
 /* الصور: أصغر حجم وبتتحفظ على موبايل الزبون سنة (اسم كل صورة جديد فمفيش مشكلة تحديث) */
-async function shrinkImg(file){const bm=await createImageBitmap(file),k=Math.min(1,400/Math.max(bm.width,bm.height)),cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(bm,0,0,cv.width,cv.height);
+async function shrinkImg(file,max=400){const bm=await createImageBitmap(file),k=Math.min(1,max/Math.max(bm.width,bm.height)),cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(bm,0,0,cv.width,cv.height);
 return new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('image')),'image/jpeg',.72))}
 const UPL='https://abonabil-upload.nabilabdelrahman23.workers.dev',IMG='https://images.abonabil.com/';
 async function putImg(blob){const r=await fetch(UPL,{method:'POST',headers:{Authorization:'Bearer '+await tok(),'Content-Type':'image/jpeg'},body:await shrinkToJpeg(blob)});if(!r.ok)throw new Error('upload');return (await r.json()).url}
 const shrinkToJpeg=async b=>b.type==='image/jpeg'?b:shrinkImg(b);
-async function upImg(file){return putImg(await shrinkImg(file))}
+async function upImg(file,max){return putImg(await shrinkImg(file,max))}
 /* تصغير الصور القديمة مرة واحدة. الصور القديمة نفسها مش بتتمسح */
 async function shrinkAll(btn){if(!confirm('نقل كل صور المنتجات القديمة على Cloudflare؟ سيب الصفحة مفتوحة لحد ما يخلص.'))return;btn.disabled=true;
 let done=0,fail=0,before=0,after=0;const made=new Map();
@@ -739,6 +739,25 @@ if(!confirm('حذف '+sel.length+' منتج نهائيًا؟\n\nلو المنت�
 const done=[],fail=[];for(const g of chunkArr(sel,6))await Promise.all(g.map(async p=>{try{await A('/rest/v1/products?id=eq.'+p.id,{method:'DELETE'});done.push(p.id)}catch(e){fail.push(p)}}));
 ps=prodsCache=ps.filter(p=>!done.includes(p.id));done.forEach(id=>psel.delete(id));render();
 toast(done.length?'تم حذف '+done.length+' منتج'+(fail.length?' • تعذر حذف '+fail.length+' (غالبًا مرتبطين بطلبات). استخدم ⏸️ إيقاف':''):'تعذر الحذف (غالبًا المنتجات مرتبطة بطلبات). استخدم ⏸️ إيقاف')}
+function photoAdd(){return h('button',{class:'go',style:'width:100%;margin:4px 0',onclick:openPhotoAdd},'📸 إضافة أنواع كتير بالصور')}
+function openPhotoAdd(){if(!cats.length)return toast('أضف قسمًا أولًا');let items=[],busy=false;
+const cat=h('select',{},cats.map(c=>h('option',{value:c.id,selected:pc===c.id?'':null},((c.icon||'')+' '+c.name).trim())));
+const pre=h('input',{value:'بلح ناشف'}),L=h('div'),st=h('div',{class:'mut'});
+const nextNo=()=>{const k=pre.value.trim()+' رقم ';return ps.reduce((m,x)=>String(x.name).startsWith(k)?Math.max(m,parseInt(x.name.slice(k.length),10)||0):m,0)+1};
+const draw_=()=>{const n=nextNo();L.replaceChildren(...items.map((it,i)=>{const pr=h('input',{type:'number',inputmode:'decimal',step:'any',min:'0',placeholder:'سعر الكيلو',value:it.price,style:'margin:4px 0'});pr.oninput=()=>{it.price=pr.value};
+return h('div',{class:'card prow'},h('img',{src:it.src,style:'width:84px;height:84px;object-fit:cover;border-radius:10px;flex:none'}),h('div',{style:'flex:1;min-width:0'},h('b',{},pre.value.trim()+' رقم '+(n+i)),pr),h('button',{class:'sec sm danger',onclick:()=>{if(busy)return;URL.revokeObjectURL(it.src);items.splice(i,1);draw_()}},'✕'))}));st.textContent=items.length?items.length+' صورة':''};
+pre.oninput=draw_;
+const f=h('input',{type:'file',accept:'image/*',multiple:'',style:'display:none',onchange:()=>{for(const file of f.files)items.push({file,src:URL.createObjectURL(file),price:''});f.value='';draw_()}});
+const save=async()=>{if(busy)return;const name=pre.value.trim();if(!name)return toast('اكتب الاسم');if(!items.length)return toast('اختار الصور الأول');
+if(items.some(it=>!(+it.price>0)))return toast('اكتب سعر كل نوع');busy=true;
+let no=nextNo(),sort=ps.filter(x=>x.category_id===cat.value).reduce((m,x)=>Math.max(m,+x.sort||0),0),done=0;const total=items.length,failed=[];
+for(const it of items){st.textContent='بنرفع '+(done+failed.length+1)+' من '+total+'.. متقفلش الصفحة';
+try{if(!it.url)it.url=await upImg(it.file,700);sort+=10;const r=await A('/rest/v1/products',{method:'POST',prefer:'return=representation',body:{category_id:cat.value,name:name+' رقم '+no,description:'',price:+it.price,unit:'كجم',step:0.25,min_qty:0,weight_kg:0,image_url:it.url,available:true,sort}});
+const row=Array.isArray(r)?r[0]:r;if(row)ps.push(row);no++;done++;URL.revokeObjectURL(it.src)}catch(e){failed.push(it)}}
+items=failed;busy=false;ps=prodsCache=arOrd(ps);render();draw_();st.textContent='اتضاف '+done+' نوع'+(failed.length?' • '+failed.length+' متضافوش، دوس حفظ تاني':'')};
+const o=h('div',{class:'ovl'},h('div',{class:'sheet2'},h('h3',{style:'margin:0 0 6px'},'📸 إضافة أنواع بالصور'),h('label',{},'القسم',cat),h('label',{},'الاسم (الرقم بيتحط لوحده)',pre),
+h('button',{class:'sec',style:'width:100%',onclick:()=>{if(!busy)f.click()}},'🖼️ اختار الصور'),f,L,st,h('button',{class:'go',style:'width:100%;margin-top:8px',onclick:save},'💾 حفظ الكل'),
+h('button',{class:'sec',style:'width:100%;margin-top:8px',onclick:()=>{if(busy)return;if(items.length&&!confirm('تقفل من غير ما تحفظ؟'))return;o.remove()}},'إغلاق')));document.body.append(o)}
 function quickAdd(){let pref={};try{pref=JSON.parse(localStorage.getItem('qaPrefs')||'{}')}catch(e){}
 const cat=h('select',{},cats.map(c=>h('option',{value:c.id,selected:(pc!=='all'?pc:pref.cat)===c.id?'':null},((c.icon||'')+' '+c.name).trim())));
 const ty=h('select',{},QT.map(([k,t])=>h('option',{value:k,selected:pref.type===k?'':null},t)));
@@ -791,7 +810,7 @@ si.setAttribute('type','search');si.setAttribute('enterkeyhint','search');si.set
 const newProd=()=>{if(!cats.length)return toast('أضف قسمًا أولًا');const c0=pc==='all'?cats[0].id:pc;editProd({category_id:c0,name:'',description:'',price:0,unit:'كجم',step:0.25,min_qty:0,weight_kg:0,image_url:null,available:false,sort:(ps.filter(x=>x.category_id===c0).reduce((m,x)=>Math.max(m,+x.sort||0),0)+10)},()=>reload())};
 const leave=fn=>()=>{psel.clear();updBar();fn()};
 v.replaceChildren(h('label',{},'',si),h('p',{class:'help'},'التعديلات هنا تُحفظ في قاعدة البيانات وتظهر على الموقع. تغيير بيانات المنتج لا يحذف صورته؛ حذف الصورة يتم فقط من زر حذف الصورة داخل التعديل.'),h('button',{class:'sec',style:'width:100%;margin-bottom:8px',onclick:e=>shrinkAll(e.currentTarget)},'🚚 انقل الصور القديمة'),h('div',{class:'row'},h('label',{},'',cs),h('label',{},'',fs)),
-h('button',{class:'go',style:'width:100%;margin:4px 0',onclick:newProd},'+ منتج جديد'),quickAdd(),descTools(),
+h('button',{class:'go',style:'width:100%;margin:4px 0',onclick:newProd},'+ منتج جديد'),photoAdd(),quickAdd(),descTools(),
 h('div',{class:'row',style:'margin:0 0 4px'},h('button',{class:'sec',style:'flex:1',onclick:leave(()=>{tab='cats';draw()})},'🗂️ الأقسام'),h('button',{class:'sec',style:'flex:1',onclick:leave(()=>reorderView().catch(e=>toast(errMsg(e))))},'↕ ترتيب منتجات القسم'),h('button',{class:'sec',style:'flex:1',onclick:alphaAll},'🔤 أبجدي لكل الأقسام'),h('button',{class:'sec',style:'flex:1',onclick:()=>updBest(true)},'🔥 تحديث الأكثر طلبًا')),
 h('div',{class:'row',style:'justify-content:space-between;align-items:center;margin:4px 0'},cnt,h('button',{class:'sec sm',onclick:()=>{shown.forEach(p=>psel.add(p.id));render()}},'☑️ تحديد كل المعروض')),L);
 render();if(cached)reload()}
